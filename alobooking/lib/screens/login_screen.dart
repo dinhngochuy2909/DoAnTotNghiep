@@ -443,48 +443,6 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               ),
             ),
 
-            const SizedBox(height: 20),
-
-            // Divider
-            Row(
-              children: [
-                const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'hoặc',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: const Color(0xFF94A3B8),
-                    ),
-                  ),
-                ),
-                const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Social Login Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSocialButton(
-                    icon: Icons.g_mobiledata,
-                    label: 'Google',
-                    color: const Color(0xFFEA4335),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildSocialButton(
-                    icon: Icons.facebook,
-                    label: 'Facebook',
-                    color: const Color(0xFF1877F2),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),
@@ -542,39 +500,6 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: const Color(0xFF334155),
-      ),
-    );
-  }
-
-  Widget _buildSocialButton({
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
-    return OutlinedButton.icon(
-      onPressed: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Tính năng đang phát triển'),
-            backgroundColor: const Color(0xFF64748B),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-      },
-      icon: Icon(icon, color: color, size: 22),
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: const Color(0xFF475569),
-        ),
-      ),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

@@ -40,9 +40,19 @@ jobs:
           if (-not $env:GEMINI_API_KEY) { Write-Output "Chưa khai báo secret GEMINI_API_KEY: bỏ qua"; exit 0 }
           flutter test test/integration/gemini_live_test.dart --dart-define=GEMINI_API_KEY=$env:GEMINI_API_KEY
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Khi hỏng thì in vài dòng lỗi thành chú thích, xem được ở trang lượt chạy mà không cần mở nhật ký
       - name: Kiểm thử máy nhận webhook SePay
         working-directory: sepay-webhook
-        run: node --test test/worker.test.mjs
+        shell: bash
+        run: |
+          node --test --test-reporter=spec test/worker.test.mjs 2>&1 | tee ket-qua.txt || {
+            grep -E 'fail|Error|expected|actual|Cannot|✖' ket-qua.txt | head -n 9 | while IFS= read -r dong; do echo "::error::$dong"; done
+            exit 1
+          }
 
       - uses: actions/setup-java@v4
         with:

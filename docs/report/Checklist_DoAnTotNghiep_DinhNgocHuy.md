@@ -18,7 +18,7 @@ Cập nhật theo sản phẩm thực tế. `[x]` đã xong, `[ ]` chưa làm.
 - [x] Đặt sân: tìm kiếm, xem lịch trống, đặt; chủ sân và quản trị viên hủy đơn.
 - [x] Thanh toán VietQR và xác nhận giao dịch.
 - [x] Tự xác nhận đơn khi tiền về qua webhook SePay (đã thử bằng thông báo giả lập có chữ ký).
-- [ ] Đăng ký webhook trên SePay và thử bằng chuyển khoản thật.
+- [x] Đăng ký webhook trên SePay và thử bằng chuyển khoản thật (29/11/2026).
 
 ### Giai đoạn 3: Dự báo nhu cầu (Tuần 10 - 12)
 - [x] Thu thập thời tiết nhiều năm, ngày lễ; sinh đơn mô phỏng có nhãn.
