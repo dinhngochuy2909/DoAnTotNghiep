@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../models/user.dart';
 import 'firebase_config.dart';
+import 'log.dart';
 import 'session.dart';
 
 /// Đăng ký và đăng nhập qua Firebase Authentication (REST).
@@ -114,6 +115,23 @@ class AuthService {
       return (success: false, message: _message(code));
     } catch (e) {
       return (success: false, message: 'Lỗi kết nối: $e');
+    }
+  }
+
+  /// Mở lại app: nếu trình duyệt còn nhớ phiên đăng nhập thì lấy lại hồ sơ, không bắt đăng nhập lại.
+  static Future<void> restore() async {
+    try {
+      final uid = await Session.restore();
+      if (uid == null) return;
+      final response = await http.get(Uri.parse('$baseUrl/users/${Uri.encodeComponent(uid)}'), headers: await Session.headers());
+      if (response.statusCode == 200) {
+        final fields = (json.decode(response.body) as Map<String, dynamic>)['fields'] as Map<String, dynamic>? ?? {};
+        _currentUser = AppUser.fromFirestoreFields(uid, fields);
+      } else {
+        Session.clear();
+      }
+    } catch (e) {
+      logError('AuthService.restore', e);
     }
   }
 

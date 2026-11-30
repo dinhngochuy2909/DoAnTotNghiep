@@ -6,6 +6,7 @@ import '../weather/weather_service.dart';
 import '../booking_slots.dart';
 import '../../models/venue.dart';
 import '../firestore_service.dart';
+import '../log.dart';
 
 /// Một đơn vị tri thức (chunk) trong kho RAG.
 class RagKnowledgeChunk {
@@ -299,7 +300,8 @@ Chủ sân: ${v.ownerName}''',
           title: 'Thanh toán',
           keywords: ['thanh toan', 'vietqr', 'chuyen khoan', 'tien mat', 'dat coc', 'qr'],
           content: '''- Chỉ thanh toán bằng chuyển khoản ngân hàng quét mã VietQR (không nhận tiền mặt).
-- Sau khi bấm xác nhận, ứng dụng hiện mã QR đúng số tiền kèm nội dung chuyển khoản là mã đơn; đơn tự chuyển sang "Đã xác nhận" khi tiền về đúng số tiền và nội dung; nếu chưa tự chuyển thì chủ sân (hoặc ban quản lý AloBooking) kiểm tra rồi xác nhận.
+- Sau khi bấm xác nhận, ứng dụng hiện mã QR đúng số tiền kèm nội dung chuyển khoản là mã đơn; đơn tự chuyển sang "Đã xác nhận" khi tiền về đúng số tiền và nội dung; nếu chưa tự chuyển thì chủ sân (hoặc ban quản lý AloBooking) kiểm tra.
+- Chỗ được giữ 15 phút: quá hạn mà chưa nhận được tiền thì đơn tự hủy và giờ được mở lại.
 - Số tiền chuyển khoản là toàn bộ tiền các ca đã chọn (ứng dụng không có hình thức đặt cọc một phần).''',
         ),
         RagKnowledgeChunk(
@@ -348,13 +350,12 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     final now = DateTime.now();
     final it = RagIntent(DateTime(now.year, now.month, now.day));
 
-    _fillSlots(it, q);
+    _fillSlots(it, query);
 
     // Câu hỏi nối tiếp ("còn quận Cầu Giấy thì sao?"): kế thừa môn/quận từ các lượt trước
     for (final h in history.reversed.take(4)) {
-      final hq = RagText.norm(h);
-      final prev = RagIntent(it.date);
-      _fillSlots(prev, hq);
+      final prev = RagIntent(DateTime(now.year, now.month, now.day));
+      _fillSlots(prev, h);
       it.sport ??= prev.sport;
       it.district ??= prev.district;
       if (it.districts.isEmpty) it.districts.addAll(prev.districts);
@@ -365,13 +366,20 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     return it;
   }
 
-  static void _fillSlots(RagIntent it, String q) {
+  /// Cách viết tắt tên quận hay gặp khi nhắn tin.
+  static const _districtAliases = {'cg': 'cau giay', 'tx': 'thanh xuan', 'hbt': 'hai ba trung', 'ntl': 'nam tu liem', 'btl': 'bac tu liem'};
+
+  static void _fillSlots(RagIntent it, String raw) {
+    final q = RagText.norm(raw);
+    // [RagText.norm] bỏ mất dấu ":" và "/", nên giờ dạng 18:30 và ngày dạng 25/12 phải đọc từ câu gốc
+    final typed = raw.toLowerCase();
+
     // Môn
-    if (RegExp(r'\b(pickleball|pickle|pkl)\b').hasMatch(q)) {
+    if (RegExp(r'\b(pickleball|pickle|pick|pkl)\b').hasMatch(q)) {
       it.sport = 'pickleball';
-    } else if (RegExp(r'cau long|badminton').hasMatch(q)) {
+    } else if (RegExp(r'cau long|badminton|\bdanh cau\b').hasMatch(q)) {
       it.sport = 'badminton';
-    } else if (RegExp(r'bong da|da bong|san 7|san 5|san mini|football|soccer').hasMatch(q)) {
+    } else if (RegExp(r'bong da|da bong|san bong\b(?! (ro|chuyen|ban))|san 7|san 5|san mini|football|soccer').hasMatch(q)) {
       it.sport = 'football';
     } else if (RegExp(r'tennis|quan vot').hasMatch(q)) {
       it.sport = 'tennis';
@@ -384,6 +392,13 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     if (found.isNotEmpty) {
       it.district = found.first;
       it.districts.addAll(found);
+    } else {
+      for (final alias in _districtAliases.entries) {
+        if (!RegExp('\\b${alias.key}\\b').hasMatch(q)) continue;
+        it.district = alias.value;
+        it.districts.add(alias.value);
+        break;
+      }
     }
     // Địa điểm ngoài phạm vi dữ liệu (tỉnh/thành khác, quận/huyện lạ)
     if (it.district == null) {
@@ -410,8 +425,12 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
       it.dateExplicit = true;
     } else if (q.contains('hom nay') || q.contains('toi nay') || q.contains('bay gio')) {
       it.dateExplicit = true;
+    } else if (_weekdayIn(q) case final weekday?) {
+      // "thứ 7 này", "chủ nhật": ngày gần nhất rơi đúng thứ đó (tính cả hôm nay)
+      it.date = DateTime(today.year, today.month, today.day + (weekday - today.weekday) % 7);
+      it.dateExplicit = true;
     } else {
-      final m = RegExp(r'(\d{1,2})/(\d{1,2})(?:/(\d{4}))?').firstMatch(q);
+      final m = RegExp(r'(\d{1,2})/(\d{1,2})(?:/(\d{4}))?').firstMatch(typed);
       if (m != null) {
         final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
         final y = int.tryParse(m.group(3) ?? '') ?? today.year;
@@ -423,7 +442,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     }
 
     // Giờ chơi: "19h", "7 gio toi", "18:30"
-    final hm = RegExp(r'\b(\d{1,2})\s*(?:h|gio|:)\s*(\d{0,2})').firstMatch(q);
+    final hm = RegExp(r'\b(\d{1,2})\s*(?:h|gio)\s*(\d{0,2})').firstMatch(q) ?? RegExp(r'\b(\d{1,2}):(\d{2})\b').firstMatch(typed);
     if (hm != null) {
       var h = int.parse(hm.group(1)!);
       if (h <= 12 && RegExp(r'\b(toi|chieu|pm)\b').hasMatch(q) && h < 12) h += 12;
@@ -436,7 +455,8 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     }
 
     // Giá trần: "dưới 150k", "tối đa 200 nghìn"
-    final pm = RegExp(r'(?:duoi|toi da|khong qua|<)\s*(\d{2,3})\s*(?:k|nghin|ngan)?').firstMatch(q);
+    final pm = RegExp(r'(?:duoi|toi da|khong qua|<)\s*(\d{2,3})\s*(?:k|nghin|ngan)?').firstMatch(q) ??
+        RegExp(r'\b(\d{2,3})\s*(?:k|nghin|ngan)\s*(?:do lai|tro xuong)').firstMatch(q);
     if (pm != null) it.maxPricePerHour = int.parse(pm.group(1)!);
 
     // Hỏi mặt bằng giá: "giá trung bình", "giá sân cầu lông là bao nhiêu"
@@ -464,20 +484,36 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     if (RegExp(r'co dinh|theo thang|hang tuan|theo quy|dai han').hasMatch(q)) it.topics.add('fixed');
     if (RegExp(r'thanh toan|chuyen khoan|vietqr|\bqr\b|tien mat|\b(dat coc|coc)\b').hasMatch(q)) it.topics.add('payment');
     if (RegExp(r'khuyen mai|happy hour|giam gia|uu dai|sinh vien|voucher|mien phi').hasMatch(q)) it.topics.add('promo');
-    if (RegExp(r'cach dat|huong dan|dat nhu the nao|dat sao|so do|o trang|o do|chon gio|dat san.*(the nao|ntn)').hasMatch(q)) it.topics.add('guide');
-    if (RegExp(r'thoi tiet|\bmua\b|nang|nong|nom').hasMatch(q)) it.topics.add('weather');
+    // Có ranh giới từ: "o do" (ô đỏ) từng khớp nhầm trong "ở Đống Đa", "có đông khách"
+    if (RegExp(r'\b(?:cach dat|huong dan|dat nhu the nao|dat sao|so do|o trang|o do|chon gio)\b|dat san.*(the nao|ntn)').hasMatch(q)) {
+      it.topics.add('guide');
+    }
+    if (RegExp(r'\b(?:thoi tiet|mua|nang|nong|nom)\b').hasMatch(q)) it.topics.add('weather');
     if (it.topics.contains('weather') &&
         RegExp(r'\bmua\b|nom').hasMatch(q) &&
         RegExp(r'chon san|san nao|nen choi|nen dat|goi y').hasMatch(q)) {
       it.amenities.add('mai_che');
     }
     if (RegExp(r'lien he|hotline|zalo|so dien thoai|sdt|tong dai|ho tro').hasMatch(q)) it.topics.add('contact');
-    if (RegExp(r'du doan|(ty|ti) le (huy|dat)|dong khach|vang khach|co dong|nhu cau (dat|san)|ngay nao (dong|vang)|bao nhieu (don|luot) (dat|huy)').hasMatch(q)) {
+    if (RegExp(r'du doan|\b(ty|ti) le (huy|dat)\b|dong khach|vang khach|co dong|nhu cau (dat|san)|ngay nao (dong|vang)|bao nhieu (don|luot) (dat|huy)').hasMatch(q)) {
       it.topics.add('forecast');
     }
+    // "tỷ lệ hủy" là hỏi số liệu dự đoán, không phải hỏi cách hủy sân
+    if (RegExp(r'(ty|ti) le huy|bao nhieu (don|luot) huy').hasMatch(q)) it.topics.remove('cancel');
 
     // Tên sân cụ thể
     it.namedVenue ??= _findNamedVenue(q);
+  }
+
+  /// Thứ trong tuần được nhắc trong câu đã bỏ dấu (1 = thứ Hai … 7 = Chủ Nhật), hoặc null.
+  static int? _weekdayIn(String q) {
+    if (RegExp(r'\bchu nhat\b').hasMatch(q)) return DateTime.sunday;
+    final m = RegExp(r'\bthu (2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)\b').firstMatch(q);
+    if (m == null) return null;
+    const names = ['hai', 'ba', 'tu', 'nam', 'sau', 'bay'];
+    final word = m.group(1)!;
+    final number = int.tryParse(word);
+    return number != null ? number - 1 : names.indexOf(word) + 1;
   }
 
   static Venue? _findNamedVenue(String q) {
@@ -684,12 +720,16 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
         final w = await WeatherService.getCurrentWeather();
         rain = w.rainByDate;
         wx = BookingCountService.forecastWeather(w.daily);
-      } catch (_) {}
+      } catch (e) {
+        logError('rag_service.retrieve', e);
+      }
       // Số đơn dự kiến từ mô hình đếm đơn (cùng con số với thẻ dự báo ở Admin); lỗi thì dùng ước lượng cũ
       BookingCountReport? counts;
       try {
         counts = await BookingCountService.build(_bookings);
-      } catch (_) {}
+      } catch (e) {
+        logError('rag_service.retrieve', e);
+      }
       forecastText = DemandForecastService.buildPromptSection(
         _bookings,
         intent.date,
@@ -727,7 +767,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     final prices = <(int, int)>[];
     var perMatch = 0;
     for (final v in list) {
-      final p = priceRange(v.price);
+      final p = Venue.parsePriceRange(v.price);
       if (p == null) continue;
       prices.add(p);
       if (v.price.toLowerCase().contains('/trận') || v.price.toLowerCase().contains('/tran')) perMatch++;
@@ -767,7 +807,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
         if (!inArea) return false;
       }
       if (it.maxPricePerHour != null) {
-        final p = priceRange(v.price);
+        final p = Venue.parsePriceRange(v.price);
         // Ngân sách áp dụng cho đúng khung giờ khách muốn chơi: trong ca vàng 16:00–22:00 (hoặc hỏi giờ vàng) tính giá cao
         final peak = BookingSlots.isGolden(it.hour ?? 0) || it.goldenHour;
         if (p == null || (peak ? p.$2 : p.$1) > it.maxPricePerHour!) return false;
@@ -803,7 +843,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
 
     int cmp(Venue a, Venue b) {
       if (it.cheapest) {
-        final c = (priceRange(a.price)?.$1 ?? 1 << 30).compareTo(priceRange(b.price)?.$1 ?? 1 << 30);
+        final c = (Venue.parsePriceRange(a.price)?.$1 ?? 1 << 30).compareTo(Venue.parsePriceRange(b.price)?.$1 ?? 1 << 30);
         if (c != 0) return c;
       }
       if (it.nearest) {
@@ -879,13 +919,6 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
   }
 
   // ───────────────────────── Tiện ích ─────────────────────────
-
-  /// "80k - 160k/h" -> (80, 160) (đơn vị nghìn đồng)
-  static (int, int)? priceRange(String price) {
-    final m = RegExp(r'(\d+)\s*k\s*-\s*(\d+)\s*k').firstMatch(price.toLowerCase());
-    if (m == null) return null;
-    return (int.parse(m.group(1)!), int.parse(m.group(2)!));
-  }
 
   static bool _openAt(String hours, int hour) {
     final m = RegExp(r'(\d{1,2}):?\d{0,2}\s*[–-]\s*(\d{1,2}):?\d{0,2}').firstMatch(hours);

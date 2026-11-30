@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../log.dart';
 
 /// Dự báo mưa của một ngày: xác suất tối đa (%) và tổng lượng mưa (mm).
 class DayRain {
@@ -191,7 +192,9 @@ class WeatherService {
           return w;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_service.getCurrentWeather', e);
+    }
 
     // 2. OpenWeatherMap nếu người dùng nhập key
     if (openWeatherMapKey.isNotEmpty && openWeatherMapKey != 'YOUR_OWM_API_KEY_HERE') {
@@ -219,7 +222,9 @@ class WeatherService {
             isOutdoorFavorable: rain < 0.5 && temp < 35,
           );
         }
-      } catch (_) {}
+      } catch (e) {
+        logError('weather_service.getCurrentWeather', e);
+      }
     }
 
     // 3. Không lấy được: dùng dữ liệu cũ nếu có, nếu không thì trả giá trị tạm đánh dấu isLive=false
@@ -253,7 +258,8 @@ class WeatherService {
       }
       if (n == 0) return null;
       return (maxProb, sumT / n);
-    } catch (_) {
+    } catch (e) {
+      logError('weather_service.eveningOutlook', e);
       return null;
     }
   }
@@ -293,7 +299,9 @@ class WeatherService {
           rainMm: mm,
         ));
       }
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_service.dailyForecast', e);
+    }
     return out;
   }
 
@@ -342,7 +350,9 @@ class WeatherService {
               'khả năng mưa $maxProb%, lượng mưa ${sumP.toStringAsFixed(1)} mm');
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_service._buildForecast', e);
+    }
     return out;
   }
 
@@ -357,7 +367,9 @@ class WeatherService {
           (daily['precipitation_sum'][i] as num?)?.toDouble() ?? 0,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_service._buildRainByDate', e);
+    }
     return out;
   }
 

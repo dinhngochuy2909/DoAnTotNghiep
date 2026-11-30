@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alobooking/models/venue.dart';
 import 'package:alobooking/services/venue_cache.dart';
-import 'package:alobooking/services/platform/venue_cache_store.dart';
+import 'package:alobooking/services/platform/local_store.dart';
 
 Venue _v(int id, {String name = '', String status = 'approved', String image = '', DateTime? approvedAt}) => Venue(
       id: id,

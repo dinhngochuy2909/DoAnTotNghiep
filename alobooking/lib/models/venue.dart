@@ -96,8 +96,19 @@ class Venue {
 
   List<String> get courtNames => [for (var i = 1; i <= courts; i++) '${courtLabel(type)} $i'];
 
+  /// Đọc khoảng giá "80k - 100k/h" thành (thấp, cao), đơn vị nghìn đồng; null nếu không phải khoảng giá.
+  /// Chủ sân nhập ngược ("160k - 80k") vẫn trả đúng thứ tự. Đây là chỗ DUY NHẤT trong app đọc chuỗi giá;
+  /// máy nhận thanh toán đọc cùng cách, hai bên chạy chung bộ ví dụ test/data/price_vectors.json.
+  static (int, int)? parsePriceRange(String price) {
+    final m = RegExp(r'(\d+)\s*k\s*-\s*(\d+)\s*k', caseSensitive: false).firstMatch(price);
+    if (m == null) return null;
+    final a = int.parse(m.group(1)!);
+    final b = int.parse(m.group(2)!);
+    return a < b ? (a, b) : (b, a);
+  }
+
   /// Giá có dạng "100k - 200k/h" thì mới đặt online được; "Liên hệ" hay để trống thì chưa niêm yết giá.
-  bool get hasListedPrice => RegExp(r'\d+\s*k\s*-\s*\d+\s*k', caseSensitive: false).hasMatch(price);
+  bool get hasListedPrice => parsePriceRange(price) != null;
 
   bool get fromOpenStreetMap => source == 'osm';
 
@@ -193,6 +204,36 @@ class Venue {
       source: json['source'] ?? '',
       approvedAt: DateTime.tryParse((json['approvedAt'] ?? '').toString()),
     );
+  }
+
+  /// Các trường của tài liệu `venues/{id}` trên Firestore (thêm mới và sửa dùng chung).
+  Map<String, dynamic> toFirestoreFields() {
+    Map<String, dynamic> text(String v) => {'stringValue': v};
+    return {
+      'id': {'integerValue': '$id'},
+      'name': text(name),
+      'type': text(type),
+      'district': text(district),
+      'distance': text(distance),
+      'address': text(address),
+      'hours': text(hours),
+      'tags': {
+        'arrayValue': {'values': tags.map(text).toList()}
+      },
+      'rating': {'doubleValue': rating},
+      'price': text(price),
+      'lat': {'doubleValue': lat},
+      'lng': {'doubleValue': lng},
+      'image': text(image),
+      'logo': text(logo),
+      'ownerId': text(ownerId),
+      'ownerName': text(ownerName),
+      'approvalStatus': text(approvalStatus),
+      'rejectReason': text(rejectReason),
+      'courtCount': {'integerValue': '$courtCount'},
+      'source': text(source),
+      if (approvedAt != null) 'approvedAt': text(approvedAt!.toIso8601String()),
+    };
   }
 
   Map<String, dynamic> toJson() {

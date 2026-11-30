@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../services/log.dart';
 
 class VenueImageView extends StatelessWidget {
   final String imageUrl;
@@ -46,7 +47,8 @@ class VenueImageView extends StatelessWidget {
           height: height,
           errorBuilder: (_, _, _) => fallback,
         );
-      } catch (_) {
+      } catch (e) {
+        logError('venue_image_view.build', e);
         return fallback;
       }
     }

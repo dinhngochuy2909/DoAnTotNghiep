@@ -137,12 +137,50 @@ void main() {
     final writes = (jsonDecode(seen.first.body)['writes'] as List).cast<Map<String, dynamic>>();
     expect(seen.first.url.path, endsWith('documents:commit'));
     expect(writes.map((w) => (w['update']['name'] as String).split('documents/').last),
-        ['bookings/BK-123456', 'slots/BK-123456', 'payments/PAY-123456']);
+        ['bookings/BK-123456', 'slots/BK-123456', 'payments/PAY-123456', 'locks/7_2026-12-01_1_18']);
+    expect(writes.every((w) => w['currentDocument']['exists'] == false), isTrue, reason: 'khóa đã có thì cả lần ghi bị từ chối');
     final slot = writes[1]['update']['fields'] as Map<String, dynamic>;
     expect(slot.keys.toSet(), {'venueId', 'venueName', 'field', 'date', 'time', 'status', 'paymentMethod', 'createdAt'});
     expect(jsonEncode(slot), isNot(contains('0912345678')));
     expect(writes[0]['update']['fields']['ownerId']['stringValue'], 'chu1');
     expect(writes[2]['update']['fields']['userId']['stringValue'], 'u1');
+  });
+
+  group('nhớ phiên đăng nhập qua lần tải lại trang', () {
+    Future<http.Response> server(http.Request r) async {
+      if (r.url.path.endsWith('accounts:signInWithPassword')) return _ok(_signedIn);
+      if (r.url.path.endsWith('/token')) {
+        return r.body.contains('refresh_token=r')
+            ? _ok({'id_token': 'token-moi', 'refresh_token': 'r2', 'expires_in': '3600', 'user_id': 'u1'})
+            : _identityError('TOKEN_EXPIRED');
+      }
+      return _ok(_doc('users/u1', {'fullName': 'An', 'email': 'a@thu.vn', 'role': 'owner'}));
+    }
+
+    test('mở lại thì vào đúng tài khoản; đăng xuất rồi thì không', () async {
+      final seen = await _with(server, () async {
+        await AuthService.login(email: 'a@thu.vn', password: 'x123456');
+        Session.forgetMemoryForTest(); // tải lại trang
+        AuthService.setCurrentUserForTest(null);
+        await AuthService.restore();
+      });
+      expect(AuthService.currentUser?.uid, 'u1');
+      expect(AuthService.currentUser?.role, 'owner');
+      expect(seen.last.headers['Authorization'], 'Bearer token-moi');
+
+      AuthService.logout();
+      final after = await _with(server, () async => AuthService.restore());
+      expect(after, isEmpty, reason: 'đã đăng xuất thì không còn gì để khôi phục');
+      expect(AuthService.currentUser, isNull);
+    });
+  });
+
+  test('mã đơn là BK và 9 chữ số ngẫu nhiên, không lặp theo đồng hồ', () {
+    final codes = {for (var i = 0; i < 2000; i++) FirestoreService.newBookingCode()};
+    // Ngẫu nhiên trong 900 triệu mã nên 2000 lần rút vẫn có khoảng 0,2% khả năng trùng một cặp; mã trùng thì
+    // luật Firestore (exists: false) từ chối lần ghi, không đè đơn cũ.
+    expect(codes.length, greaterThan(1995));
+    expect(codes.every(RegExp(r'^BK-\d{9}$').hasMatch), isTrue);
   });
 
   test('khách quen của chủ sân dựng từ đơn, gộp theo số điện thoại, bỏ đơn đã hủy', () {

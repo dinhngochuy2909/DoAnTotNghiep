@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../log.dart';
+import '../session.dart';
 import 'rag_service.dart';
 
 /// Một lượt hội thoại gửi cho LLM.
@@ -16,6 +18,26 @@ class GeminiService {
   static String apiKey = const String.fromEnvironment('GEMINI_API_KEY');
 
   static bool get hasApiKey => apiKey.trim().isNotEmpty;
+
+  /// Cổng trung gian giữ khóa Gemini ở máy chủ (`sepay-webhook`, đường dẫn /gemini), dùng cho bản web công khai:
+  /// --dart-define=GEMINI_PROXY_URL=https://... Chỉ người đã đăng nhập gọi được.
+  static String proxyUrl = const String.fromEnvironment('GEMINI_PROXY_URL');
+
+  /// Gọi được mô hình ngôn ngữ: có khóa ngay trong bản build, hoặc có cổng trung gian và đang đăng nhập.
+  static bool get canUseModel => hasApiKey || (proxyUrl.isNotEmpty && Session.hasToken);
+
+  /// Tổng thời gian chờ cho một câu trả lời, kể cả khi phải thử nhiều model; quá thì dùng phương án cục bộ.
+  static Duration answerBudget = const Duration(seconds: 20);
+
+  static Future<http.Response> _generate(String model, String body, Duration timeout) async {
+    if (hasApiKey) {
+      return http
+          .post(Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
+              headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey}, body: body)
+          .timeout(timeout);
+    }
+    return http.post(Uri.parse('$proxyUrl/gemini?model=$model'), headers: await Session.headers(json: true), body: body).timeout(timeout);
+  }
 
   /// Model ưu tiên, đặt bằng --dart-define=GEMINI_MODEL=ten-model (trong dart_defines.json).
   static const String _preferredModel = String.fromEnvironment('GEMINI_MODEL');
@@ -60,7 +82,7 @@ QUY TẮC:
     String userMessage, {
     List<ChatTurn> history = const [],
   }) async {
-    if (!hasApiKey) return null;
+    if (!canUseModel) return null;
     try {
       await RagService.ensureLoaded();
       final now = DateTime.now();
@@ -108,22 +130,19 @@ Phân tích câu hỏi MỚI (dùng lịch sử để hiểu câu nối tiếp n
       // Thử tối đa 2 model: model đầu bị quá tải/lỗi thì dùng model kế tiếp
       for (final model in models.take(2)) {
         try {
-          final res = await http
-              .post(
-                Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
-                headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-                body: body,
-              )
-              .timeout(const Duration(seconds: 6));
+          final res = await _generate(model, body, const Duration(seconds: 6));
           if (res.statusCode != 200) continue;
           final text = _joinParts(json.decode(res.body));
           if (text.trim().isEmpty) continue;
           final m = json.decode(text);
           if (m is Map<String, dynamic>) return m;
-        } catch (_) {}
+        } catch (e) {
+          logError('Gemini.understand $model', e);
+        }
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      logError('Gemini.understand', e);
       return null;
     }
   }
@@ -143,7 +162,7 @@ ${rag.augmentedPromptText}
 
 CÂU HỎI CỦA KHÁCH: $userMessage''';
 
-    if (hasApiKey) {
+    if (canUseModel) {
       final contents = <Map<String, dynamic>>[
         for (final t in history.reversed.take(8).toList().reversed)
           {
@@ -159,28 +178,29 @@ CÂU HỎI CỦA KHÁCH: $userMessage''';
           ],
         },
       ];
+      final body = json.encode({
+        'systemInstruction': {
+          'parts': [
+            {'text': _systemPrompt}
+          ]
+        },
+        'contents': contents,
+        'generationConfig': {'temperature': 0.3, 'maxOutputTokens': 2500},
+      });
+      const perModel = Duration(seconds: 12);
+      final deadline = DateTime.now().add(answerBudget);
       for (final model in models) {
+        final left = deadline.difference(DateTime.now());
+        if (left <= Duration.zero) break;
         try {
-          final res = await http
-              .post(
-                Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
-                headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-                body: json.encode({
-                  'systemInstruction': {
-                    'parts': [
-                      {'text': _systemPrompt}
-                    ]
-                  },
-                  'contents': contents,
-                  'generationConfig': {'temperature': 0.3, 'maxOutputTokens': 2500},
-                }),
-              )
-              .timeout(const Duration(seconds: 12));
+          final res = await _generate(model, body, left < perModel ? left : perModel);
           if (res.statusCode == 200) {
             final text = _joinParts(json.decode(res.body));
             if (text.trim().isNotEmpty) return text.trim();
           }
-        } catch (_) {}
+        } catch (e) {
+          logError('Gemini.answer $model', e);
+        }
       }
     }
     return localAnswer(rag);

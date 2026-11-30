@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import '../models/venue.dart';
-import 'platform/venue_cache_store.dart';
+import 'platform/local_store.dart';
+import 'log.dart';
 
 /// Bộ nhớ đệm danh sách sân. Mỗi sân là một lượt đọc trong hạn mức Firestore miễn phí (50.000 lượt mỗi ngày),
 /// mà app có hơn một nghìn sân, nên đọc lại toàn bộ mỗi lần mở trang chủ hay mỗi câu hỏi của trợ lý AI sẽ cạn hạn mức rất nhanh.
@@ -110,7 +111,8 @@ class VenueCache {
       if (list.isEmpty) throw const FormatException('rỗng');
       _venues = list;
       _savedAt = at;
-    } catch (_) {
+    } catch (e) {
+      logError('venue_cache._loadFromStorage', e);
       // Bản lưu hỏng hoặc của phiên bản cũ: bỏ đi để lần sau đọc lại từ máy chủ
       removeStoredText(storageKey);
     }

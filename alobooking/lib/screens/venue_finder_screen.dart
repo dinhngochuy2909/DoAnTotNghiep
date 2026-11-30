@@ -10,6 +10,7 @@ import '../services/platform/user_location.dart';
 import '../widgets/venue_image_view.dart';
 import 'venue_detail_screen.dart';
 import 'visual_booking_screen.dart';
+import '../services/log.dart';
 
 typedef BookingsLoader = Future<List<BookingItem>> Function();
 typedef LocationLoader = Future<({double lat, double lng})?> Function();
@@ -154,7 +155,8 @@ class _VenueFinderScreenState extends State<VenueFinderScreen> {
     try {
       list = await (widget.bookingsLoader ?? FirestoreService.getSlots)();
       failed = widget.bookingsLoader == null && FirestoreService.lastLoadFailed && list.isEmpty;
-    } catch (_) {
+    } catch (e) {
+      logError('venue_finder_screen._loadBookings', e);
       failed = true;
     }
     if (!mounted) return;

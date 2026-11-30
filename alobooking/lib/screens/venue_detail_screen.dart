@@ -38,6 +38,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
   List<ReviewItem> _reviews = [];
   bool _reviewsLoading = true;
   bool _canReview = false;
+  String _playedBookingId = ''; // đơn đã chơi dùng làm mã đánh giá
 
   @override
   void initState() {
@@ -54,7 +55,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
     if (user != null && !AuthService.isGuest) {
       final bookings = await FirestoreService.getBookings();
       final now = DateTime.now();
-      final played = bookings.any((b) {
+      final played = bookings.where((b) {
         if (b.venueName.trim().toLowerCase() != widget.venue.name.trim().toLowerCase()) return false;
         if (!b.belongsTo(uid: user.uid, phone: user.phone, name: user.fullName)) return false;
         if (BookingSlots.isCancelled(b.status) || b.status.toLowerCase().contains('chờ')) return false;
@@ -63,8 +64,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
         if (d == null) return false;
         final endMin = r.isEmpty ? 24 * 60 : r.last.$2;
         return DateTime(d.year, d.month, d.day).add(Duration(minutes: endMin)).isBefore(now);
-      });
-      can = played && !reviews.any((r) => r.userId == user.uid);
+      }).toList();
+      _playedBookingId = played.isEmpty ? '' : played.first.id;
+      can = played.isNotEmpty && !reviews.any((r) => r.userId == user.uid);
     }
     if (!mounted) return;
     setState(() {
@@ -114,7 +116,8 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
     if (ok != true || !mounted) return;
     final user = AuthService.currentUser!;
     final saved = await FirestoreService.addReview(ReviewItem(
-      id: 'RV-${DateTime.now().millisecondsSinceEpoch}',
+      id: _playedBookingId,
+      bookingId: _playedBookingId,
       venueId: widget.venue.id,
       userId: user.uid,
       userName: user.fullName,

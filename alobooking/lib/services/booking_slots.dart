@@ -51,6 +51,18 @@ class BookingSlots {
     return hours;
   }
 
+  /// Ngày dạng yyyy-MM-dd, dùng trong mã khóa giữ giờ (mã tài liệu không được chứa "/").
+  static String dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Số của sân con: "Cầu lông 3" -> 3 (không có số thì 1).
+  static int courtNumber(String field) {
+    final m = RegExp(r'(\d+)\s*$').firstMatch(field.trim()) ?? RegExp(r'(\d+)').firstMatch(field);
+    return int.tryParse(m?.group(1) ?? '') ?? 1;
+  }
+
+  /// Mã khóa giữ một giờ của một sân con. Hai đơn cùng giờ sinh cùng mã nên Firestore chỉ nhận đơn đầu tiên.
+  static String lockId(int venueId, String day, int court, int hour) => '${venueId}_${day}_${court}_$hour';
+
   /// "Sân #2", "Pickleball 3", "Sân Kim Long 1" -> chỉ số sân con (0-based) trong [courtCount].
   static int courtIndex(String field, int courtCount) {
     final m = RegExp(r'(\d+)\s*$').firstMatch(field.trim()) ?? RegExp(r'(\d+)').firstMatch(field);
@@ -93,7 +105,7 @@ class BookingSlots {
 
   /// Các ô đã đặt của [venue] trong [date]: tập khoá "courtIdx-hour".
   static Future<Set<String>> bookedSlots(Venue venue, DateTime date, int courtCount) async {
-    final bookings = await FirestoreService.getSlots();
+    final bookings = await FirestoreService.getSlotsOn(date);
     return slotsFromIndex(bookedIndex(bookings, date), venue, courtCount);
   }
 
@@ -148,13 +160,8 @@ class BookingSlots {
   /// Giá một giờ: ngoài ca vàng lấy giá thấp, trong ca vàng (16:00 – 22:00) lấy giá cao
   /// trong khoảng giá của sân ("80k - 100k/h"). Trả về đồng.
   static int priceForHour(Venue v, int hour) {
-    final m = RegExp(r'(\d+)\s*k\s*-\s*(\d+)\s*k').firstMatch(v.price.toLowerCase());
-    if (m == null) return 150000;
-    final a = int.parse(m.group(1)!) * 1000;
-    final b = int.parse(m.group(2)!) * 1000;
-    // Chủ sân nhập ngược ("160k - 80k") vẫn cho giờ vàng là mức cao hơn
-    final low = a < b ? a : b;
-    final high = a < b ? b : a;
-    return isGolden(hour) ? high : low;
+    final range = Venue.parsePriceRange(v.price);
+    if (range == null) return 150000;
+    return (isGolden(hour) ? range.$2 : range.$1) * 1000;
   }
 }

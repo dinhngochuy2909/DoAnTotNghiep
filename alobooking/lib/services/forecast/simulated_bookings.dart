@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../booking_slots.dart';
 import '../firestore_service.dart' show BookingItem;
+import '../log.dart';
 
 /// Đơn đặt sân MÔ PHỎNG (file assets/demo/simulated_bookings.json do tool/simulate_bookings.py sinh ra).
 ///
@@ -72,7 +73,8 @@ class SimulatedBookings {
         to: meta['to'] as String,
         days: meta['days'] as int,
       );
-    } catch (_) {
+    } catch (e) {
+      logError('simulated_bookings.parse', e);
       return null;
     }
   }
@@ -94,7 +96,9 @@ class SimulatedBookings {
     if (_cache != null) return _cache;
     try {
       _cache = parse(await rootBundle.loadString('assets/demo/simulated_bookings.json'));
-    } catch (_) {}
+    } catch (e) {
+      logError('simulated_bookings.load', e);
+    }
     return _cache;
   }
 }

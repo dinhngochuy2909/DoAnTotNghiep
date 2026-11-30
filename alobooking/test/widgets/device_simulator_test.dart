@@ -60,7 +60,15 @@ void _useScreen(WidgetTester tester, Size size) {
 
 void main() {
   setUpAll(_loadFont);
-  tearDown(() => AuthService.setCurrentUserForTest(null));
+  // Coi như đang là 0 giờ hôm nay để ca 18:00 luôn còn đặt được, chạy lúc nào cũng như nhau
+  setUp(() {
+    final n = DateTime.now();
+    VisualBookingScreen.clock = () => DateTime(n.year, n.month, n.day);
+  });
+  tearDown(() {
+    AuthService.setCurrentUserForTest(null);
+    VisualBookingScreen.clock = DateTime.now;
+  });
 
   for (final dev in DeviceType.values) {
     for (final landscape in const [false, true]) {

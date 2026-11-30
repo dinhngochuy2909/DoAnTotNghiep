@@ -100,7 +100,9 @@ void main() {
     expect((await FirestoreService.getPayments()).length, 3);
     expect(await FirestoreService.updateBookingStatus('BK-111111', 'Đã hủy'), isFalse, reason: 'khách không tự hủy');
     expect(await FirestoreService.updateBookingStatus('BK-111111', 'Đã xác nhận'), isFalse, reason: 'khách không tự xác nhận');
-    expect(await FirestoreService.addReview(ReviewItem(id: 'RV1', venueId: 7, userId: customerId, userName: 'Khách A', stars: 5, comment: 'Tốt')), isTrue);
+    ReviewItem review(String bookingId) => ReviewItem(
+        id: bookingId, bookingId: bookingId, venueId: 7, userId: customerId, userName: 'Khách A', stars: 5, comment: 'Tốt');
+    expect(await FirestoreService.addReview(review('BK-111111')), isFalse, reason: 'chưa trả tiền thì chưa đánh giá được');
 
     // Lịch bận công khai: người chưa đăng nhập thấy ô đã đặt nhưng không đọc được đơn
     AuthService.logout();
@@ -110,8 +112,9 @@ void main() {
     expect((await http.get(Uri.parse('${FirebaseConfig.firestoreUrl}/bookings/BK-111111'))).statusCode, 403);
     expect((await http.get(Uri.parse('${FirebaseConfig.firestoreUrl}/users/$customerId'))).statusCode, 403);
 
-    // Khách khác không thấy đơn
+    // Khách khác không thấy đơn và không đặt trùng được giờ đã giữ
     await _login('khac@thu.vn');
+    expect(await _book('BK-333333', venue, AuthService.currentUser!.uid), isFalse, reason: 'cùng sân con, cùng giờ');
     expect(await FirestoreService.getBookings(), isEmpty);
     expect(await FirestoreService.getPayments(), isEmpty);
 
@@ -127,14 +130,23 @@ void main() {
     expect((await FirestoreService.getPayments()).singleWhere((p) => p.bookingId == 'BK-111111').status, 'Thành công');
     expect(await FirestoreService.updateBookingStatus('BK-222222-1', 'Đã hủy'), isTrue);
     expect(await BookingSlots.bookedSlots(venue, day, 8), hasLength(2));
+    // Giờ của đơn đã hủy được mở lại cho người khác
+    await _login('khac@thu.vn');
+    expect(await _book('BK-444444', venue, AuthService.currentUser!.uid, field: 'Cầu lông 2'), isTrue);
+    // Khách đã đặt (đơn đã xác nhận) mới đánh giá được
+    await _login('khach@thu.vn');
+    expect(await FirestoreService.addReview(review('BK-111111')), isTrue);
+    expect((await FirestoreService.getReviews(7)).single.stars, 5);
+    expect((await FirestoreService.getAllReviews()).single.userName, 'Khách A');
+    await _login('chusan@thu.vn');
     expect(await FirestoreService.updateVenue(venue.copyWith(approvalStatus: 'pending', price: '90k - 110k/h')), isTrue);
 
     // Quản trị viên: thấy tất cả, đăng tin
     await _login('admin@thu.vn');
-    expect(await FirestoreService.getBookings(), hasLength(3));
+    expect(await FirestoreService.getBookings(), hasLength(4));
     expect((await FirestoreService.getCustomers()).map((c) => c.email), containsAll(['khach@thu.vn', 'khac@thu.vn']));
     FirestoreService.lastLoadFailed = false;
-    expect(await FirestoreService.getPayments(), hasLength(3));
+    expect(await FirestoreService.getPayments(), hasLength(4));
     expect(FirestoreService.lastLoadFailed, isFalse);
   }, skip: onEmulator ? false : 'Cần chạy với bộ mô phỏng Firebase', timeout: const Timeout(Duration(minutes: 3)));
 }

@@ -218,6 +218,14 @@ class CountCv {
   /// Tỉ lệ ngày thật nằm trong khoảng dự đoán 80% (lý tưởng ~80%).
   final double coverage;
 
+  /// Hai cách đoán đơn giản chỉ nhìn quá khứ: "bằng cùng thứ tuần trước" và "trung bình 7 ngày liền trước".
+  /// Chỉ tính được cho ngày đã có số liệu của đúng 7 ngày trước đó ([baselineDays] ngày), nên sai số của mô hình
+  /// trên đúng những ngày ấy được ghi riêng ở [maeSameDays] để so sánh trên cùng một tập.
+  final int baselineDays;
+  final double maeSameDays;
+  final double maeLastWeek;
+  final double maeMovingAvg;
+
   const CountCv({
     required this.days,
     required this.mae,
@@ -225,6 +233,10 @@ class CountCv {
     required this.maePrior,
     required this.rmse,
     required this.coverage,
+    this.baselineDays = 0,
+    this.maeSameDays = 0,
+    this.maeLastWeek = 0,
+    this.maeMovingAvg = 0,
   });
 
   /// Mô hình tốt hơn đường cơ sở "luôn đoán trung bình" bao nhiêu (0.2 = giảm 20% sai số). Âm nghĩa là tệ hơn.
@@ -232,9 +244,14 @@ class CountCv {
   double get improvementOverPrior => maePrior <= 0 ? 0 : 1 - mae / maePrior;
   bool get beatsMean => mae < maeMean;
 
+  /// Mô hình sai ít hơn cả hai cách đoán đơn giản (chỉ có nghĩa khi [baselineDays] > 0).
+  bool get beatsSimple => baselineDays > 0 && maeSameDays < maeLastWeek && maeSameDays < maeMovingAvg;
+
   @override
   String toString() => 'CV $days ngày | MAE ${mae.toStringAsFixed(2)} (trung bình ${maeMean.toStringAsFixed(2)}, '
-      'giả định ${maePrior.toStringAsFixed(2)}) | RMSE ${rmse.toStringAsFixed(2)} | phủ 80%: ${(coverage * 100).round()}%';
+      'giả định ${maePrior.toStringAsFixed(2)}) | RMSE ${rmse.toStringAsFixed(2)} | phủ 80%: ${(coverage * 100).round()}%'
+      '${baselineDays == 0 ? '' : ' | $baselineDays ngày: mô hình ${maeSameDays.toStringAsFixed(2)}, '
+          'tuần trước ${maeLastWeek.toStringAsFixed(2)}, TB 7 ngày ${maeMovingAvg.toStringAsFixed(2)}'}';
 }
 
 class BookingCountModel {
@@ -537,6 +554,9 @@ class BookingCountModel {
 
     var absModel = 0.0, absMean = 0.0, absPrior = 0.0, sq = 0.0;
     var inside = 0, tested = 0;
+    final countOn = {for (final o in obs) VnCalendar.key(o.date): o.count};
+    var sameDays = 0;
+    var absSame = 0.0, absLastWeek = 0.0, absMoving = 0.0;
     for (var f = 0; f < folds; f++) {
       final train = <DayObs>[], test = <DayObs>[];
       for (var i = 0; i < n; i++) {
@@ -565,6 +585,17 @@ class BookingCountModel {
         sq += pow(c.expected - o.count, 2);
         if (o.count >= c.low.floor() && o.count <= c.high.ceil()) inside++;
         tested++;
+
+        int? before(int days) => countOn[VnCalendar.key(DateTime(o.date.year, o.date.month, o.date.day - days))];
+        final lastWeek = before(7);
+        if (lastWeek != null) {
+          final previous = [for (var d = 1; d <= 7; d++) before(d)].whereType<int>().toList();
+          final moving = previous.fold<int>(0, (s, v) => s + v) / previous.length;
+          absSame += (c.expected - o.count).abs();
+          absLastWeek += (lastWeek - o.count).abs();
+          absMoving += (moving - o.count).abs();
+          sameDays++;
+        }
       }
     }
     if (tested == 0) return null;
@@ -575,6 +606,10 @@ class BookingCountModel {
       maePrior: absPrior / tested,
       rmse: sqrt(sq / tested),
       coverage: inside / tested,
+      baselineDays: sameDays,
+      maeSameDays: sameDays == 0 ? 0 : absSame / sameDays,
+      maeLastWeek: sameDays == 0 ? 0 : absLastWeek / sameDays,
+      maeMovingAvg: sameDays == 0 ? 0 : absMoving / sameDays,
     );
   }
 }

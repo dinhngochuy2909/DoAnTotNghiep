@@ -9,6 +9,7 @@ import '../services/news_feed.dart';
 import '../widgets/news_visuals.dart';
 import '../widgets/venue_image_view.dart';
 import 'venue_detail_screen.dart';
+import '../services/log.dart';
 
 /// Trang đọc đầy đủ một tin trong Khám phá: ảnh bìa lớn, toàn bộ nội dung, thông tin sân gắn kèm,
 /// đánh giá thật của khách về sân đó, sân tương tự và các tin khác. Mọi số liệu đều lấy từ dữ liệu thật.
@@ -109,7 +110,9 @@ class NewsDetailScreen extends StatelessWidget {
     if (NewsPost.isSafeHttpUrl(e.sourceUrl)) {
       try {
         ok = await launcher(Uri.parse(e.sourceUrl.trim()));
-      } catch (_) {}
+      } catch (e) {
+        logError('news_detail_screen._openSource', e);
+      }
     }
     if (!ok) {
       messenger.showSnackBar(const SnackBar(content: Text('Không mở được bài gốc. Bạn có thể sao chép tiêu đề và tìm trên báo.'), duration: Duration(seconds: 3)));

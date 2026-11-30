@@ -1,71 +1,66 @@
-// ignore: avoid_web_libraries_in_flutter
 import 'dart:async';
-// TODO: chuyển sang package:web + dart:js_interop (dart:html đã bị đánh dấu lỗi thời)
-// ignore: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:html' as html;
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
+
+import '../log.dart';
 
 /// Chọn ảnh từ máy tính / thiết bị trên Web và nén tối ưu (kích thước tối đa 800px, JPEG 82%)
 Future<String?> pickAndProcessImage() async {
   final completer = Completer<String?>();
-  final uploadInput = html.FileUploadInputElement();
-  uploadInput.accept = 'image/*';
-  uploadInput.click();
+  final input = web.HTMLInputElement()
+    ..type = 'file'
+    ..accept = 'image/*';
 
-  uploadInput.onChange.listen((e) {
-    final files = uploadInput.files;
-    if (files != null && files.isNotEmpty) {
-      final file = files[0];
-      final reader = html.FileReader();
-      reader.readAsDataUrl(file);
-
-      reader.onLoadEnd.listen((e) {
-        final rawDataUrl = reader.result;
-        if (rawDataUrl is! String) {
-          completer.complete(null);
-          return;
-        }
-
-        // Tối ưu hóa kích thước ảnh bằng Canvas để lưu nhanh và nhẹ nhàng
-        final img = html.ImageElement();
-        img.src = rawDataUrl;
-
-        img.onLoad.listen((_) {
-          try {
-            int width = img.width ?? 800;
-            int height = img.height ?? 600;
-            const maxDim = 800;
-
-            if (width > maxDim || height > maxDim) {
-              if (width > height) {
-                height = (height * maxDim / width).round();
-                width = maxDim;
-              } else {
-                width = (width * maxDim / height).round();
-                height = maxDim;
-              }
-            }
-
-            final canvas = html.CanvasElement(width: width, height: height);
-            final ctx = canvas.context2D;
-            ctx.drawImageScaled(img, 0, 0, width, height);
-
-            final compressed = canvas.toDataUrl('image/jpeg', 0.82);
-            completer.complete(compressed);
-          } catch (_) {
-            // Fallback trả về data url gốc nếu canvas gặp lỗi
-            completer.complete(rawDataUrl);
-          }
-        });
-
-        img.onError.listen((_) {
-          completer.complete(rawDataUrl);
-        });
-      });
-    } else {
+  input.onChange.listen((_) {
+    final file = input.files?.item(0);
+    if (file == null) {
       completer.complete(null);
+      return;
     }
+    final reader = web.FileReader();
+    reader.onLoadEnd.listen((_) {
+      final result = reader.result;
+      if (result == null || !result.isA<JSString>()) {
+        completer.complete(null);
+        return;
+      }
+      _compress((result as JSString).toDart, completer);
+    });
+    reader.readAsDataURL(file);
   });
+  input.click();
 
   return completer.future;
 }
 
+/// Thu nhỏ ảnh bằng canvas để lưu nhanh và nhẹ; lỗi thì dùng ảnh gốc.
+void _compress(String dataUrl, Completer<String?> completer) {
+  const maxDim = 800;
+  final image = web.HTMLImageElement();
+  image.onLoad.listen((_) {
+    try {
+      var width = image.naturalWidth == 0 ? maxDim : image.naturalWidth;
+      var height = image.naturalHeight == 0 ? 600 : image.naturalHeight;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = (height * maxDim / width).round();
+          width = maxDim;
+        } else {
+          width = (width * maxDim / height).round();
+          height = maxDim;
+        }
+      }
+      final canvas = web.HTMLCanvasElement()
+        ..width = width
+        ..height = height;
+      (canvas.getContext('2d')! as web.CanvasRenderingContext2D).drawImage(image, 0, 0, width, height);
+      completer.complete(canvas.toDataURL('image/jpeg', 0.82.toJS));
+    } catch (e) {
+      logError('imagePicker.compress', e);
+      completer.complete(dataUrl);
+    }
+  });
+  image.onError.listen((_) => completer.complete(dataUrl));
+  image.src = dataUrl;
+}

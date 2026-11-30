@@ -1,4 +1,4 @@
-/// Nơi lưu chữ lâu dài cho bộ nhớ đệm khi không chạy trên web (và khi chạy kiểm thử): chỉ giữ trong bộ nhớ.
+/// Nơi lưu chữ khi không chạy trên web (và khi chạy kiểm thử): chỉ giữ trong bộ nhớ.
 final Map<String, String> _memory = {};
 
 String? readStoredText(String key) => _memory[key];

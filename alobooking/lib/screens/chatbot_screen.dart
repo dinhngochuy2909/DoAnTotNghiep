@@ -8,6 +8,7 @@ import '../services/weather/weather_service.dart';
 import '../services/firestore_service.dart';
 import 'visual_booking_screen.dart';
 import 'venue_detail_screen.dart';
+import '../services/log.dart';
 
 // ─── MODEL TIN NHẮN ───
 class ChatMessage {
@@ -92,7 +93,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
 
       _cachedContext = _buildContext(bookings, weather);
       _contextLoaded = true;
-    } catch (_) {
+    } catch (e) {
+      logError('chatbot_screen._loadContext', e);
       _cachedContext = _buildContext([], null);
       _contextLoaded = true;
     }
@@ -117,7 +119,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
           final hour = int.tryParse(timeParts[0].split(':')[0]) ?? 0;
           hourCount[hour] = (hourCount[hour] ?? 0) + 1;
         }
-      } catch (_) {}
+      } catch (e) {
+        logError('chatbot_screen._buildContext', e);
+      }
     }
     final sortedHours = hourCount.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final peakHours = sortedHours.take(3).map((e) => '${e.key}h (${e.value} lượt)').toList();
@@ -142,7 +146,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
           final d = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
           return d.isAfter(thisWeekStart.subtract(const Duration(days: 1))) && d.isBefore(now.add(const Duration(days: 1)));
         }
-      } catch (_) {}
+      } catch (e) {
+        logError('chatbot_screen._buildContext', e);
+      }
       return false;
     }).length;
 
@@ -321,7 +327,8 @@ Bạn cần tìm sân nào?''';
           'thoi_tiet_ha_noi': (await WeatherService.getCurrentWeather()).toMap(),
         },
       );
-    } catch (_) {
+    } catch (e) {
+      logError('chatbot_screen._sendMessage', e);
       aiResponse =
           'Xin lỗi, mình chưa tải được dữ liệu lúc này. Bạn thử lại sau hoặc gọi Hotline/Zalo **0364059999** nhé.';
     }

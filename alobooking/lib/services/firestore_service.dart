@@ -1,144 +1,22 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
+import '../models/booking_item.dart';
+import '../models/review_item.dart';
 import '../models/venue.dart';
 import '../models/customer.dart';
 import '../models/payment.dart';
 import '../models/notification_item.dart';
 import '../models/news_post.dart';
 import 'auth_service.dart';
+import 'booking_slots.dart';
 import 'firebase_config.dart';
+import 'log.dart';
 import 'session.dart';
 import 'venue_cache.dart';
 
-class BookingItem {
-  final String id;
-  final String customer;
-  final String phone;
-  final String venueName;
-  final String field;
-  final String time;
-  final String date;
-  final String amount;
-  String status;
-  final String paymentMethod;
-  final DateTime createdAt;
-
-  /// uid tài khoản đã đặt (rỗng với đơn cũ hoặc đơn tại quầy)
-  final String userId;
-
-  /// uid chủ sân được đặt và mã sân; luật bảo mật dựa vào hai trường này.
-  final String ownerId;
-  final int venueId;
-
-  BookingItem({
-    required this.id,
-    required this.customer,
-    required this.phone,
-    required this.venueName,
-    required this.field,
-    required this.time,
-    required this.date,
-    required this.amount,
-    required this.status,
-    required this.paymentMethod,
-    DateTime? createdAt,
-    this.userId = '',
-    this.ownerId = '',
-    this.venueId = 0,
-  }) : createdAt = createdAt ?? DateTime.now();
-
-  /// Một dòng lịch bận công khai (collection `slots`): không có tên, số điện thoại hay số tiền.
-  factory BookingItem.fromSlot(String docId, Map<String, dynamic> fields) {
-    String v(String k) => (fields[k]?['stringValue'] ?? '').toString();
-    return BookingItem(
-      id: docId,
-      customer: '',
-      phone: '',
-      amount: '',
-      venueName: v('venueName'),
-      field: v('field'),
-      time: v('time'),
-      date: v('date'),
-      status: v('status'),
-      paymentMethod: v('paymentMethod'),
-      createdAt: DateTime.tryParse(v('createdAt')),
-      venueId: int.tryParse((fields['venueId']?['integerValue'] ?? '0').toString()) ?? 0,
-    );
-  }
-
-  /// Đơn này có phải của tài khoản (uid, số điện thoại, tên) không.
-  /// Ưu tiên uid; đơn cũ chưa có uid thì khớp theo số điện thoại, thiếu số thì khớp theo tên.
-  bool belongsTo({required String uid, required String phone, required String name}) {
-    if (userId.isNotEmpty) return userId == uid;
-    String digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
-    final up = digits(phone), bp = digits(this.phone);
-    if (up.isNotEmpty && bp.isNotEmpty) return up == bp;
-    return customer.trim().toLowerCase() == name.trim().toLowerCase();
-  }
-
-  factory BookingItem.fromFirestoreFields(String docId, Map<String, dynamic> fields) {
-    return BookingItem(
-      id: fields['id']?['stringValue'] ?? docId,
-      customer: fields['customer']?['stringValue'] ?? 'Khách đặt sân',
-      phone: fields['phone']?['stringValue'] ?? '090xxxxxxx',
-      venueName: fields['venueName']?['stringValue'] ?? 'Sân Thể Thao',
-      field: fields['field']?['stringValue'] ?? 'Sân tiêu chuẩn',
-      time: fields['time']?['stringValue'] ?? '18:00 - 19:30',
-      date: fields['date']?['stringValue'] ?? '31/10/2026',
-      amount: fields['amount']?['stringValue'] ?? '200,000đ',
-      status: fields['status']?['stringValue'] ?? 'Chờ xác nhận',
-      paymentMethod: fields['paymentMethod']?['stringValue'] ?? 'Chuyển khoản QR',
-      createdAt: DateTime.tryParse(fields['createdAt']?['stringValue'] ?? '') ?? DateTime.now(),
-      userId: fields['userId']?['stringValue'] ?? '',
-      ownerId: fields['ownerId']?['stringValue'] ?? '',
-      venueId: int.tryParse((fields['venueId']?['integerValue'] ?? '0').toString()) ?? 0,
-    );
-  }
-}
-
-/// Đánh giá của khách đã chơi tại một sân.
-class ReviewItem {
-  final String id;
-  final int venueId;
-  final String userId;
-  final String userName;
-  final int stars; // 1..5
-  final String comment;
-  final DateTime createdAt;
-
-  ReviewItem({
-    required this.id,
-    required this.venueId,
-    required this.userId,
-    required this.userName,
-    required this.stars,
-    required this.comment,
-    DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
-
-  factory ReviewItem.fromFirestoreFields(String docId, Map<String, dynamic> f) {
-    String v(String k) => (f[k]?['stringValue'] ?? '').toString();
-    int n(String k) => int.tryParse((f[k]?['integerValue'] ?? f[k]?['stringValue'] ?? '0').toString()) ?? 0;
-    return ReviewItem(
-      id: docId,
-      venueId: n('venueId'),
-      userId: v('userId'),
-      userName: v('userName'),
-      stars: n('stars').clamp(1, 5),
-      comment: v('comment'),
-      createdAt: DateTime.tryParse(v('createdAt')) ?? DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toFirestoreFields() => {
-        'venueId': {'integerValue': venueId.toString()},
-        'userId': {'stringValue': userId},
-        'userName': {'stringValue': userName},
-        'stars': {'integerValue': stars.toString()},
-        'comment': {'stringValue': comment},
-        'createdAt': {'stringValue': createdAt.toIso8601String()},
-      };
-}
+export '../models/booking_item.dart';
+export '../models/review_item.dart';
 
 /// Vì sao một lần tải từ Firestore thất bại. Thứ tự từ nhẹ đến nặng: khi có nhiều lỗi, giữ lỗi nặng nhất.
 enum LoadFailure {
@@ -203,7 +81,8 @@ class FirestoreService {
       http.Response res;
       try {
         res = await http.get(Uri.parse('$baseUrl/$collection?pageSize=$pageSize$q'), headers: await Session.headers());
-      } catch (_) {
+      } catch (e) {
+        logError('firestore_service._listDocs', e);
         _raise(LoadFailure.network);
         return (ok: false, docs: docs);
       }
@@ -218,7 +97,8 @@ class FirestoreService {
         final list = data['documents'] as List<dynamic>?;
         if (list != null) docs.addAll(list.cast<Map<String, dynamic>>());
         pageToken = data['nextPageToken'] as String?;
-      } catch (_) {
+      } catch (e) {
+        logError('firestore_service._listDocs', e);
         _raise(LoadFailure.server);
         return (ok: false, docs: docs);
       }
@@ -262,7 +142,8 @@ class FirestoreService {
         http.Response response;
         try {
           response = await http.get(Uri.parse('$baseUrl/venues?pageSize=300$queryParam'), headers: await Session.headers());
-        } catch (_) {
+        } catch (e) {
+          logError('firestore_service._fetchVenues', e);
           failure = LoadFailure.network;
           break;
         }
@@ -335,46 +216,16 @@ class FirestoreService {
   /// Thêm sân thể thao mới lên Firestore
   static Future<bool> addVenue(Venue venue) async {
     try {
-      final docId = venue.id.toString();
-      final payload = {
-        'fields': {
-          'id': {'integerValue': venue.id.toString()},
-          'name': {'stringValue': venue.name},
-          'type': {'stringValue': venue.type},
-          'district': {'stringValue': venue.district},
-          'distance': {'stringValue': venue.distance},
-          'address': {'stringValue': venue.address},
-          'hours': {'stringValue': venue.hours},
-          'tags': {
-            'arrayValue': {
-              'values': venue.tags.map((t) => {'stringValue': t}).toList()
-            }
-          },
-          'rating': {'doubleValue': venue.rating},
-          'price': {'stringValue': venue.price},
-          'lat': {'doubleValue': venue.lat},
-          'lng': {'doubleValue': venue.lng},
-          'image': {'stringValue': venue.image},
-          'logo': {'stringValue': venue.logo},
-          'ownerId': {'stringValue': venue.ownerId},
-          'ownerName': {'stringValue': venue.ownerName},
-          'approvalStatus': {'stringValue': venue.approvalStatus},
-          'rejectReason': {'stringValue': venue.rejectReason},
-          'courtCount': {'integerValue': venue.courtCount.toString()},
-          'source': {'stringValue': venue.source},
-          if (venue.approvedAt != null) 'approvedAt': {'stringValue': venue.approvedAt!.toIso8601String()},
-        }
-      };
-
       final response = await http.post(
-        Uri.parse('$baseUrl/venues?documentId=$docId'),
+        Uri.parse('$baseUrl/venues?documentId=${venue.id}'),
         headers: await Session.headers(json: true),
-        body: json.encode(payload),
+        body: json.encode({'fields': venue.toFirestoreFields()}),
       );
       final ok = response.statusCode == 200 || response.statusCode == 201;
       if (ok) VenueCache.upsert(venue);
       return ok;
     } catch (e) {
+      logError('FirestoreService.addVenue', e);
       return false;
     }
   }
@@ -382,46 +233,16 @@ class FirestoreService {
   /// Cập nhật thông tin sân thể thao
   static Future<bool> updateVenue(Venue venue) async {
     try {
-      final docId = venue.id.toString();
-      final payload = {
-        'fields': {
-          'id': {'integerValue': venue.id.toString()},
-          'name': {'stringValue': venue.name},
-          'type': {'stringValue': venue.type},
-          'district': {'stringValue': venue.district},
-          'distance': {'stringValue': venue.distance},
-          'address': {'stringValue': venue.address},
-          'hours': {'stringValue': venue.hours},
-          'tags': {
-            'arrayValue': {
-              'values': venue.tags.map((t) => {'stringValue': t}).toList()
-            }
-          },
-          'rating': {'doubleValue': venue.rating},
-          'price': {'stringValue': venue.price},
-          'lat': {'doubleValue': venue.lat},
-          'lng': {'doubleValue': venue.lng},
-          'image': {'stringValue': venue.image},
-          'logo': {'stringValue': venue.logo},
-          'ownerId': {'stringValue': venue.ownerId},
-          'ownerName': {'stringValue': venue.ownerName},
-          'approvalStatus': {'stringValue': venue.approvalStatus},
-          'rejectReason': {'stringValue': venue.rejectReason},
-          'courtCount': {'integerValue': venue.courtCount.toString()},
-          'source': {'stringValue': venue.source},
-          if (venue.approvedAt != null) 'approvedAt': {'stringValue': venue.approvedAt!.toIso8601String()},
-        }
-      };
-
       final response = await http.patch(
-        Uri.parse('$baseUrl/venues/$docId'),
+        Uri.parse('$baseUrl/venues/${venue.id}'),
         headers: await Session.headers(json: true),
-        body: json.encode(payload),
+        body: json.encode({'fields': venue.toFirestoreFields()}),
       );
       final ok = response.statusCode == 200;
       if (ok) VenueCache.upsert(venue);
       return ok;
     } catch (e) {
+      logError('FirestoreService.updateVenue', e);
       return false;
     }
   }
@@ -482,7 +303,18 @@ class FirestoreService {
   }
 
   /// Tài liệu có `field` đúng bằng `value`. Luật bảo mật chỉ cho người thường đọc qua truy vấn lọc kiểu này.
-  static Future<({bool ok, List<Map<String, dynamic>> docs})> _queryDocs(String collection, String field, String value) async {
+  static Future<({bool ok, List<Map<String, dynamic>> docs})> _queryDocs(String collection, String field, String value) =>
+      _runQuery(collection, field: field, value: {'stringValue': value});
+
+  /// Truy vấn một collection: lọc bằng nhau theo [field] và/hoặc lấy [limit] tài liệu mới nhất theo [newestBy].
+  /// Dùng truy vấn thay vì tải cả collection để đỡ tốn lượt đọc.
+  static Future<({bool ok, List<Map<String, dynamic>> docs})> _runQuery(
+    String collection, {
+    String? field,
+    Map<String, dynamic>? value,
+    String? newestBy,
+    int? limit,
+  }) async {
     final docs = <Map<String, dynamic>>[];
     http.Response res;
     try {
@@ -494,17 +326,27 @@ class FirestoreService {
             'from': [
               {'collectionId': collection}
             ],
-            'where': {
-              'fieldFilter': {
-                'field': {'fieldPath': field},
-                'op': 'EQUAL',
-                'value': {'stringValue': value},
-              }
-            },
+            if (field != null)
+              'where': {
+                'fieldFilter': {
+                  'field': {'fieldPath': field},
+                  'op': 'EQUAL',
+                  'value': value,
+                }
+              },
+            if (newestBy != null)
+              'orderBy': [
+                {
+                  'field': {'fieldPath': newestBy},
+                  'direction': 'DESCENDING',
+                }
+              ],
+            'limit': ?limit,
           }
         }),
       );
-    } catch (_) {
+    } catch (e) {
+      logError('FirestoreService.query $collection', e);
       _raise(LoadFailure.network);
       return (ok: false, docs: docs);
     }
@@ -517,7 +359,8 @@ class FirestoreService {
         final doc = (row as Map<String, dynamic>)['document'];
         if (doc != null) docs.add(doc as Map<String, dynamic>);
       }
-    } catch (_) {
+    } catch (e) {
+      logError('FirestoreService.query $collection', e);
       _raise(LoadFailure.server);
       return (ok: false, docs: docs);
     }
@@ -545,20 +388,42 @@ class FirestoreService {
       ];
       bookings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return bookings;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.getBookings', e);
       _raise(LoadFailure.server);
       return <BookingItem>[];
     }
   }
 
-  /// Lịch bận công khai của mọi sân: dùng cho sơ đồ giờ trống, tìm sân, chatbot và dự báo nhu cầu.
+  /// Lịch bận công khai của mọi sân và mọi ngày (chatbot, dự báo, tìm sân trống). Nhớ tạm [slotsFreshFor]
+  /// để không đọc lại cả collection mỗi lần mở màn hình.
   static Future<List<BookingItem>> getSlots() async {
+    final cached = _slots;
+    if (cached != null && DateTime.now().difference(_slotsAt) < slotsFreshFor) return cached;
     final r = await _listDocs('slots');
-    return [
-      for (final doc in r.docs)
-        BookingItem.fromSlot((doc['name'] as String).split('/').last, (doc['fields'] as Map<String, dynamic>?) ?? {})
-    ];
+    final slots = [for (final doc in r.docs) _slotFrom(doc)];
+    if (r.ok) {
+      _slots = slots;
+      _slotsAt = DateTime.now();
+    }
+    return slots;
   }
+
+  /// Lịch bận của đúng một ngày: chỉ đọc các dòng của ngày đó, luôn hỏi máy chủ.
+  static Future<List<BookingItem>> getSlotsOn(DateTime date) async {
+    final r = await _runQuery('slots', field: 'date', value: {'stringValue': BookingSlots.formatDate(date)});
+    return [for (final doc in r.docs) _slotFrom(doc)];
+  }
+
+  static const Duration slotsFreshFor = Duration(minutes: 2);
+  static List<BookingItem>? _slots;
+  static DateTime _slotsAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Bỏ bản nhớ lịch bận (sau khi đặt, hủy đơn; và giữa các bài kiểm thử).
+  static void clearSlotsCache() => _slots = null;
+
+  static BookingItem _slotFrom(Map<String, dynamic> doc) =>
+      BookingItem.fromSlot((doc['name'] as String).split('/').last, (doc['fields'] as Map<String, dynamic>?) ?? {});
 
   /// Cập nhật trạng thái đơn đặt sân
   static Future<bool> updateBookingStatus(String bookingId, String newStatus) async {
@@ -574,8 +439,10 @@ class FirestoreService {
         body: json.encode(payload),
       );
       if (response.statusCode != 200) return false;
-      // Đơn bị hủy: đánh dấu cả dòng lịch công khai để ô giờ trống lại.
+      // Đơn bị hủy: đánh dấu cả dòng lịch công khai và bỏ khóa giữ giờ để ô giờ trống lại.
       if (newStatus == 'Đã hủy') {
+        clearSlotsCache();
+        await _releaseLocks(bookingId);
         await http.patch(
           Uri.parse('$baseUrl/slots/$bookingId?updateMask.fieldPaths=status&currentDocument.exists=true'),
           headers: await Session.headers(json: true),
@@ -599,12 +466,21 @@ class FirestoreService {
         out.add(fields?['status']?['stringValue'] as String? ?? '');
       }
       return out;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.getBookingStatuses', e);
       return null;
     }
   }
 
-  /// Tạo đơn đặt sân. Đơn, dòng lịch bận công khai và phiếu thu được ghi trong một lần (được cả hoặc không).
+  /// Đơn của khách chưa thanh toán được giữ chỗ chừng này phút, quá hạn máy nhận SePay tự hủy.
+  static const int holdMinutes = 15;
+
+  static final Random _random = Random.secure();
+
+  /// Mã đơn "BK-" + 9 chữ số ngẫu nhiên (6 chữ số theo đồng hồ trước đây lặp lại sau khoảng 17 phút).
+  static String newBookingCode() => 'BK-${100000000 + _random.nextInt(900000000)}';
+
+  /// Tạo một đơn đặt sân (xem [createBookings]).
   static Future<bool> createBooking({
     required String customer,
     required String phone,
@@ -620,80 +496,162 @@ class FirestoreService {
     bool paid = false,
     String userId = '',
     String? id,
+  }) =>
+      createBookings(
+        courts: [(id: id ?? newBookingCode(), field: field, time: time, amount: amount)],
+        customer: customer,
+        phone: phone,
+        venueName: venueName,
+        date: date,
+        venueId: venueId,
+        paymentMethod: paymentMethod,
+        ownerId: ownerId,
+        status: status,
+        paid: paid,
+        userId: userId,
+      );
+
+  /// Tạo các đơn của một lần đặt (mỗi sân con một đơn). Đơn, lịch bận công khai, phiếu thu và khóa giữ giờ được
+  /// ghi trong một lần: có giờ nào đã bị người khác giữ thì không đơn nào được tạo.
+  static Future<bool> createBookings({
+    required List<({String id, String field, String time, String amount})> courts,
+    required String customer,
+    required String phone,
+    required String venueName,
+    required String date,
+    required int venueId,
+    String paymentMethod = 'Chuyển khoản VietQR',
+    String ownerId = 'admin_super_01',
+    String status = 'Chờ xác nhận',
+    bool paid = false,
+    String userId = '',
   }) async {
     try {
-      final bookingId = id ?? 'BK-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
       final createdAt = DateTime.now().toIso8601String();
       Map<String, dynamic> text(String v) => {'stringValue': v};
-      final venue = {'integerValue': '$venueId'};
-      final booking = {
-        'id': text(bookingId),
-        'customer': text(customer),
-        'phone': text(phone),
-        'venueId': venue,
-        'venueName': text(venueName),
-        'ownerId': text(ownerId),
-        'field': text(field),
-        'time': text(time),
-        'date': text(date),
-        'amount': text(amount),
-        'status': text(status),
-        'paymentMethod': text(paymentMethod),
-        'createdAt': text(createdAt),
-        if (userId.isNotEmpty) 'userId': text(userId),
-      };
-      final slot = {
-        'venueId': venue,
-        'venueName': text(venueName),
-        'field': text(field),
-        'date': text(date),
-        'time': text(time),
-        'status': text('Đã đặt'),
-        'paymentMethod': text(paymentMethod),
-        'createdAt': text(createdAt),
-      };
-      // Phiếu thu ở trạng thái "Đang xử lý": chỉ chuyển "Thành công" khi nhận được tiền (webhook hoặc người duyệt).
-      final payId = 'PAY-${bookingId.replaceFirst('BK-', '')}';
-      final payment = PaymentItem(
-        id: payId,
-        bookingId: bookingId,
-        customer: customer,
-        amount: amount,
-        method: paymentMethod,
-        time: '$date $time',
-        status: paid ? 'Thành công' : 'Đang xử lý',
-        bankRef: '',
-        userId: userId,
-        ownerId: ownerId,
-      );
+      Map<String, dynamic> number(int v) => {'integerValue': '$v'};
       Map<String, dynamic> create(String path, Map<String, dynamic> fields) => {
             'update': {'name': '${FirebaseConfig.documentsPath}/$path', 'fields': fields},
             'currentDocument': {'exists': false},
           };
+      final parsed = BookingSlots.parseDate(date);
+      final day = parsed == null ? '' : BookingSlots.dayKey(parsed);
+      // Chỉ đơn khách tự đặt và chưa trả tiền mới hết hạn; đơn do chủ sân, quản trị viên tạo thì không.
+      final held = status == 'Chờ xác nhận' && AuthService.currentUser?.role == 'customer';
+
+      final writes = <Map<String, dynamic>>[];
+      for (final court in courts) {
+        final hours = BookingSlots.occupiedHours(court.time).toList()..sort();
+        final courtNo = BookingSlots.courtNumber(court.field);
+        final booking = {
+          'id': text(court.id),
+          'customer': text(customer),
+          'phone': text(phone),
+          'venueId': number(venueId),
+          'venueName': text(venueName),
+          'ownerId': text(ownerId),
+          'field': text(court.field),
+          'court': number(courtNo),
+          'time': text(court.time),
+          'hours': {
+            'arrayValue': {'values': [for (final h in hours) number(h)]}
+          },
+          'date': text(date),
+          'day': text(day),
+          'amount': text(court.amount),
+          'status': text(status),
+          'paymentMethod': text(paymentMethod),
+          'createdAt': text(createdAt),
+          if (userId.isNotEmpty) 'userId': text(userId),
+          if (held) 'holdMinutes': number(holdMinutes),
+        };
+        final slot = {
+          'venueId': number(venueId),
+          'venueName': text(venueName),
+          'field': text(court.field),
+          'date': text(date),
+          'time': text(court.time),
+          'status': text('Đã đặt'),
+          'paymentMethod': text(paymentMethod),
+          'createdAt': text(createdAt),
+        };
+        // Phiếu thu ở trạng thái "Đang xử lý": chỉ chuyển "Thành công" khi nhận được tiền (webhook hoặc người duyệt).
+        final payment = PaymentItem(
+          id: 'PAY-${court.id.replaceFirst('BK-', '')}',
+          bookingId: court.id,
+          customer: customer,
+          amount: court.amount,
+          method: paymentMethod,
+          time: '$date ${court.time}',
+          status: paid ? 'Thành công' : 'Đang xử lý',
+          bankRef: '',
+          userId: userId,
+          ownerId: ownerId,
+        );
+        writes
+          ..add(create('bookings/${court.id}', booking))
+          ..add(create('slots/${court.id}', slot))
+          ..add(create('payments/${payment.id}', payment.toFirestoreFields()));
+        if (day.isNotEmpty) {
+          for (final hour in hours) {
+            writes.add(create('locks/${BookingSlots.lockId(venueId, day, courtNo, hour)}', {
+              'bookingId': text(court.id),
+              'venueId': number(venueId),
+              'day': text(day),
+              'court': number(courtNo),
+              'hour': number(hour),
+            }));
+          }
+        }
+      }
+
       final response = await http.post(
         Uri.parse('$baseUrl:commit'),
         headers: await Session.headers(json: true),
-        body: json.encode({
-          'writes': [
-            create('bookings/$bookingId', booking),
-            create('slots/$bookingId', slot),
-            create('payments/$payId', payment.toFirestoreFields()),
-          ]
-        }),
+        body: json.encode({'writes': writes}),
       );
-      if (response.statusCode != 200) return false;
+      if (response.statusCode != 200) {
+        logError('FirestoreService.createBookings', 'HTTP ${response.statusCode}');
+        return false;
+      }
+      clearSlotsCache();
 
       // Thông báo cho chủ sân của cụm sân được đặt
-      await addNotification(NotificationItem(
-        id: 'NOTIF-${bookingId.replaceFirst('BK-', '')}',
-        userId: ownerId,
-        title: 'Đơn đặt sân mới: $bookingId',
-        message: 'Khách hàng $customer vừa đặt sân $venueName ($field - $time ngày $date).',
-        type: 'booking',
-      ));
+      for (final court in courts) {
+        await addNotification(NotificationItem(
+          id: 'NOTIF-${court.id.replaceFirst('BK-', '')}',
+          userId: ownerId,
+          title: 'Đơn đặt sân mới: ${court.id}',
+          message: 'Khách hàng $customer vừa đặt sân $venueName (${court.field} - ${court.time} ngày $date).',
+          type: 'booking',
+          bookingId: court.id,
+        ));
+      }
       return true;
     } catch (e) {
+      logError('FirestoreService.createBookings', e);
       return false;
+    }
+  }
+
+  /// Bỏ khóa giữ giờ của một đơn đã hủy (đơn cũ không có khóa thì không làm gì).
+  static Future<void> _releaseLocks(String bookingId) async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/bookings/$bookingId'), headers: await Session.headers());
+      if (res.statusCode != 200) return;
+      final f = (json.decode(res.body) as Map<String, dynamic>)['fields'] as Map<String, dynamic>? ?? {};
+      final day = f['day']?['stringValue'] as String? ?? '';
+      final venueId = int.tryParse('${f['venueId']?['integerValue'] ?? ''}');
+      final court = int.tryParse('${f['court']?['integerValue'] ?? ''}');
+      if (day.isEmpty || venueId == null || court == null) return;
+      for (final value in (f['hours']?['arrayValue']?['values'] as List<dynamic>?) ?? const []) {
+        final hour = int.tryParse('${value['integerValue']}');
+        if (hour == null) continue;
+        final lock = Uri.encodeComponent(BookingSlots.lockId(venueId, day, court, hour));
+        await http.delete(Uri.parse('$baseUrl/locks/$lock'), headers: await Session.headers());
+      }
+    } catch (e) {
+      logError('FirestoreService.releaseLocks', e);
     }
   }
 
@@ -819,7 +777,8 @@ class FirestoreService {
         body: json.encode({'fields': fields}),
       );
       return res.statusCode == 200 || res.statusCode == 201;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.addCustomer', e);
       return false;
     }
   }
@@ -834,7 +793,8 @@ class FirestoreService {
         body: json.encode({'fields': fields}),
       );
       return res.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.updateCustomer', e);
       return false;
     }
   }
@@ -843,7 +803,8 @@ class FirestoreService {
     try {
       final res = await http.delete(Uri.parse('$baseUrl/users/${Uri.encodeComponent(id)}'), headers: await Session.headers());
       return res.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.deleteCustomer', e);
       return false;
     }
   }
@@ -871,7 +832,8 @@ class FirestoreService {
         body: json.encode(payload),
       );
       return response.statusCode == 200 || response.statusCode == 201;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.addPayment', e);
       return false;
     }
   }
@@ -904,7 +866,8 @@ class FirestoreService {
         body: json.encode(payload),
       );
       return response.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.updatePaymentStatus', e);
       return false;
     }
   }
@@ -913,7 +876,7 @@ class FirestoreService {
   // ĐÁNH GIÁ SÂN (REVIEWS)
   // ==========================================
   static Future<List<ReviewItem>> getReviews(int venueId) async {
-    final r = await _listDocs('reviews');
+    final r = await _runQuery('reviews', field: 'venueId', value: {'integerValue': '$venueId'});
     final list = <ReviewItem>[];
     for (final doc in r.docs) {
       final id = (doc['name'] as String).split('/').last;
@@ -924,9 +887,9 @@ class FirestoreService {
     return list;
   }
 
-  /// Toàn bộ đánh giá (mới nhất trước), dùng cho dòng tin ở mục Khám phá.
+  /// 100 đánh giá mới nhất, dùng cho dòng tin ở mục Khám phá.
   static Future<List<ReviewItem>> getAllReviews() async {
-    final r = await _listDocs('reviews');
+    final r = await _runQuery('reviews', newestBy: 'createdAt', limit: 100);
     final list = <ReviewItem>[];
     for (final doc in r.docs) {
       final id = (doc['name'] as String).split('/').last;
@@ -944,7 +907,8 @@ class FirestoreService {
         body: json.encode({'fields': review.toFirestoreFields()}),
       );
       return res.statusCode == 200 || res.statusCode == 201;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.addReview', e);
       return false;
     }
   }
@@ -975,7 +939,8 @@ class FirestoreService {
         body: json.encode({'fields': post.toFirestoreFields()}),
       );
       return res.statusCode == 200 || res.statusCode == 201;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.addNews', e);
       return false;
     }
   }
@@ -991,7 +956,8 @@ class FirestoreService {
         body: json.encode({'fields': fields}),
       );
       return res.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.updateNews', e);
       return false;
     }
   }
@@ -1000,7 +966,8 @@ class FirestoreService {
     try {
       final res = await http.delete(Uri.parse('$baseUrl/news/${Uri.encodeComponent(id)}'), headers: await Session.headers());
       return res.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.deleteNews', e);
       return false;
     }
   }
@@ -1034,7 +1001,8 @@ class FirestoreService {
         body: json.encode(payload),
       );
       return response.statusCode == 200 || response.statusCode == 201;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.addNotification', e);
       return false;
     }
   }
@@ -1053,7 +1021,8 @@ class FirestoreService {
         body: json.encode(payload),
       );
       return response.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      logError('firestore_service.markNotificationAsRead', e);
       return false;
     }
   }

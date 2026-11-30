@@ -1,4 +1,4 @@
-# Tự xác nhận đơn qua SePay
+# Máy nhận: xác nhận đơn qua SePay, hủy đơn quá hạn giữ chỗ
 
 Máy nhận (Cloudflare Worker, gói miễn phí, không cần thẻ) cho webhook của SePay:
 
@@ -7,7 +7,22 @@ Máy nhận (Cloudflare Worker, gói miễn phí, không cần thẻ) cho webhoo
 3. Đủ tiền thì đơn chuyển "Đã xác nhận", phiếu thu chuyển "Thành công".
 4. Ứng dụng đang mở hộp QR thấy đơn đã xác nhận thì hiện dấu tích xanh và chuyển sang lịch đã đặt.
 
-Chuyển thiếu tiền, sai mã, đơn đã hủy, hoặc số tiền trên đơn thấp hơn bảng giá của sân thì không đổi gì; chủ sân xử lý thủ công.
+Chuyển thiếu tiền, sai mã, đơn đã hủy, số tiền trên đơn thấp hơn bảng giá của sân, hoặc đơn không còn giữ đủ khóa giờ thì không đổi gì; chủ sân xử lý thủ công.
+
+## Hủy đơn quá hạn giữ chỗ
+
+Cứ 5 phút (`crons` trong `wrangler.toml`), máy nhận tìm đơn khách đặt còn "Chờ xác nhận" quá 15 phút kể từ lúc tạo, chuyển sang "Đã hủy", cập nhật lịch bận và gỡ khóa giữ giờ. Việc này cần tài khoản máy nhận (`BOT_EMAIL`).
+
+## Cổng gọi Gemini (chưa bật)
+
+Đường dẫn `/gemini` gọi Gemini thay cho trình duyệt để khóa không nằm trong bản web: chỉ nhận người đã đăng nhập, tối đa 30 câu mỗi 10 phút một người. Muốn bật:
+
+```
+wrangler secret put GEMINI_API_KEY      # khóa Gemini mới, chỉ lưu ở Cloudflare
+wrangler deploy
+```
+
+rồi build web thêm `--dart-define=GEMINI_PROXY_URL=https://alobooking-sepay.<tên>.workers.dev/gemini`. Chưa đặt khóa thì đường dẫn trả 503 và trợ lý dùng phương án dự phòng.
 
 ## Cài đặt (làm một lần)
 
@@ -23,12 +38,12 @@ wrangler secret put BOT_PASSWORD
 wrangler secret put FIREBASE_API_KEY    # khóa web của dự án Firebase
 ```
 
-Tài khoản máy nhận do `alobooking/tool/migrate_to_auth.py accounts` tạo. Luật Firestore chỉ cho tài khoản này chuyển đơn đang chờ sang đã xác nhận và phiếu thu sang thành công.
+Tài khoản máy nhận do `alobooking/tool/migrate_to_auth.py accounts` tạo. Luật Firestore chỉ cho tài khoản này chuyển đơn đang chờ sang đã xác nhận (phiếu thu sang thành công), hủy đơn đang chờ giữ chỗ và gỡ khóa giờ của đơn đã hủy.
 
 Trên my.sepay.vn:
 
 - **Tích hợp WebHooks → Thêm webhook:** sự kiện "Có tiền vào", địa chỉ là địa chỉ worker ở trên, định dạng **JSON**, chứng thực **HMAC-SHA256** (dùng đúng khóa đã nhập ở `SEPAY_HMAC_SECRET`), bật "Tự động gửi lại khi server trả lỗi", chọn tài khoản MB đã liên kết.
-- **Cấu hình công ty → Cấu hình chung → Cấu trúc mã thanh toán:** thêm tiền tố `BK`, hậu tố 6 chữ số (không bắt buộc, worker tự đọc được nội dung).
+- **Cấu hình công ty → Cấu hình chung → Cấu trúc mã thanh toán:** thêm tiền tố `BK`, hậu tố 6 đến 10 chữ số (không bắt buộc, worker tự đọc được nội dung).
 
 Nếu dùng kiểu API Key thay cho HMAC thì đặt `SEPAY_API_KEY` và **không** đặt `SEPAY_HMAC_SECRET`.
 

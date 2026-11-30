@@ -36,6 +36,11 @@ Future<bool> _loadRealFont() async {
   return true;
 }
 
+DateTime _todayAt(int hour, [int minute = 0]) {
+  final n = DateTime.now();
+  return DateTime(n.year, n.month, n.day, hour, minute);
+}
+
 Future<void> _openBooking(WidgetTester tester, Venue venue, {Size size = const Size(1000, 900)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -50,7 +55,29 @@ void main() {
   setUpAll(() async {
     realFont = await _loadRealFont();
   });
-  tearDown(() => AuthService.setCurrentUserForTest(null));
+  // Mặc định coi như đang là 0 giờ hôm nay: mọi ca trong ngày còn đặt được, chạy lúc nào kết quả cũng như nhau
+  setUp(() => VisualBookingScreen.clock = () => _todayAt(0));
+  tearDown(() {
+    AuthService.setCurrentUserForTest(null);
+    VisualBookingScreen.clock = DateTime.now;
+  });
+
+  testWidgets('Giờ đã qua trong ngày bị khóa, giờ chưa tới vẫn chọn được', (tester) async {
+    VisualBookingScreen.clock = () => _todayAt(10, 30);
+    await _openBooking(tester, _venue());
+    Future<void> tapHour(int hour) async {
+      final cell = find.byKey(ValueKey('slot-0-$hour'));
+      await tester.ensureVisible(cell);
+      await tester.tap(cell);
+      await tester.pump();
+    }
+
+    await tapHour(10); // ca 10:00 đã bắt đầu
+    expect(find.textContaining('Khung giờ này đã qua'), findsOneWidget);
+    expect(find.textContaining('Tổng giờ: 0h00'), findsWidgets);
+    await tapHour(11);
+    expect(find.textContaining('Tổng giờ: 1h00'), findsWidgets);
+  });
 
   group('Số sân con của cụm', () {
     test('mặc định theo môn, nhiều hơn 3 sân; khai báo thì dùng số đã khai báo', () {

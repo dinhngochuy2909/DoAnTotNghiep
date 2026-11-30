@@ -53,6 +53,12 @@ class BookingCountReport {
       b.write(' Kiểm định chéo: chưa tốt hơn cách luôn đoán trung bình (sai số ${c.mae.toStringAsFixed(1)} so với ${c.maeMean.toStringAsFixed(1)} đơn/ngày), '
           'nên chưa chứng minh được các yếu tố đang giúp dự đoán.');
     }
+    if (c != null && c.baselineDays > 0) {
+      b.write(' So trên ${c.baselineDays} ngày có đủ số liệu tuần trước đó: mô hình sai ${c.maeSameDays.toStringAsFixed(1)}, '
+          'đoán bằng cùng thứ tuần trước sai ${c.maeLastWeek.toStringAsFixed(1)}, '
+          'trung bình 7 ngày trước sai ${c.maeMovingAvg.toStringAsFixed(1)} đơn/ngày'
+          '${c.beatsSimple ? '.' : ' (mô hình chưa hơn được cách đoán đơn giản).'}');
+    }
     return b.toString();
   }
 }

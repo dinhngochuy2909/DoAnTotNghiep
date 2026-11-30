@@ -2,7 +2,7 @@
 //   firebase emulators:exec --only firestore,auth --project demo-alobooking "node --test firestore-tests/worker.emulator.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, hmacHex } from '../../sepay-webhook/src/worker.js';
+import { handle, hmacHex, expireHolds } from '../../sepay-webhook/src/worker.js';
 
 const PROJECT = process.env.GCLOUD_PROJECT || 'demo-alobooking';
 const STORE = `http://${process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080'}`;
@@ -10,7 +10,7 @@ const AUTH = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:909
 const BASE = `${STORE}/v1/projects/${PROJECT}/databases/(default)/documents`;
 const SECRET = 'khoa-thu';
 
-const value = (v) => (Number.isInteger(v) ? { integerValue: String(v) } : { stringValue: v });
+const value = (v) => (Array.isArray(v) ? { arrayValue: { values: v.map(value) } } : Number.isInteger(v) ? { integerValue: String(v) } : { stringValue: v });
 const seed = async (path, data) => {
   const res = await fetch(`${BASE}/${path}`, {
     method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
@@ -54,4 +54,15 @@ test('máy nhận xác nhận đơn bằng tài khoản riêng; không có tài 
   assert.equal(await notify({ ...env, BOT_EMAIL: 'may@thu.vn', BOT_PASSWORD: 'matkhau-may' }, 80000, 'BK555555'), 200);
   assert.equal(await status('bookings/BK-555555'), 'Đã xác nhận');
   assert.equal(await status('payments/PAY-555555'), 'Thành công');
+
+  // Đơn giữ chỗ chưa trả tiền: chưa tới hạn thì giữ, quá hạn thì hủy và mở khóa giờ
+  await seed('bookings/BK-666666', { id: 'BK-666666', status: 'Chờ xác nhận', holdMinutes: 15, venueId: 7, day: '2030-12-01', court: 1, hours: [10], userId: 'u', ownerId: 'o' });
+  await seed('slots/BK-666666', { status: 'Đã đặt' });
+  await seed('locks/7_2030-12-01_1_10', { bookingId: 'BK-666666' });
+  const bot = { ...env, BOT_EMAIL: 'may@thu.vn', BOT_PASSWORD: 'matkhau-may' };
+  assert.equal(await expireHolds(bot, http, () => Date.now()), 0);
+  assert.equal(await expireHolds(bot, http, () => Date.now() + 16 * 60_000), 1);
+  assert.equal(await status('bookings/BK-666666'), 'Đã hủy');
+  assert.equal(await status('slots/BK-666666'), 'Đã hủy');
+  assert.equal((await fetch(`${BASE}/locks/7_2030-12-01_1_10`, { headers: { Authorization: 'Bearer owner' } })).status, 404);
 });

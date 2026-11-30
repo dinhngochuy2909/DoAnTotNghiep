@@ -13,7 +13,7 @@ service cloud.firestore {
       return signedIn() && exists(userPath(uid())) ? get(userPath(uid())).data.get('role', 'customer') : '';
     }
     function isAdmin() { return role() == 'admin'; }
-    // Tài khoản riêng của máy nhận webhook SePay: chỉ xác nhận đơn đã nhận được tiền.
+    // Tài khoản riêng của máy nhận webhook SePay: xác nhận đơn đã nhận tiền, hủy đơn hết hạn giữ chỗ.
     function isWebhook() { return role() == 'webhook'; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Đơn hoặc phiếu thu thuộc về người gọi: người đặt, hoặc chủ sân được đặt.
@@ -21,28 +21,31 @@ service cloud.firestore {
       return signedIn() && (resource.data.get('userId', '') == uid() || resource.data.get('ownerId', '') == uid());
     }
     function bookingPath(id) { return /databases/$(database)/documents/bookings/$(id); }
-    function venueOwner(venueId) {
-      return get(/databases/$(database)/documents/venues/$(string(venueId))).data.get('ownerId', 'admin_super_01');
+    function venueData(venueId) {
+      return get(/databases/$(database)/documents/venues/$(string(venueId))).data;
     }
 
     match /users/{id} {
       allow get: if signedIn() && (uid() == id || isAdmin());
       allow list: if isAdmin();
-      // Tự đăng ký chỉ được làm khách hàng; mật khẩu do Firebase Authentication giữ, không lưu ở đây.
+      // Tự đăng ký chỉ được làm khách hàng và chỉ ghi các trường hồ sơ; mật khẩu do Firebase Authentication giữ.
       allow create: if isAdmin() || (signedIn() && uid() == id && request.resource.data.role == 'customer'
-                      && !('password' in request.resource.data));
-      allow update: if isAdmin() || (signedIn() && uid() == id && !changed().hasAny(['role', 'password']));
+                      && request.resource.data.keys().hasOnly(['fullName', 'email', 'phone', 'avatarUrl', 'role', 'createdAt']));
+      // Vai trò, hạng, trạng thái tài khoản chỉ quản trị viên đổi.
+      allow update: if isAdmin() || (signedIn() && uid() == id && changed().hasOnly(['fullName', 'phone', 'avatarUrl']));
       allow delete: if isAdmin();
     }
 
     match /venues/{id} {
       allow read: if true;
       allow create: if isAdmin() || (role() in ['owner', 'court_owner', 'manager']
+                      && string(request.resource.data.id) == id
                       && request.resource.data.ownerId == uid()
                       && request.resource.data.approvalStatus == 'pending');
       // Chủ sân sửa sân của mình: giữ nguyên chủ sở hữu, không tự duyệt.
       allow update: if isAdmin() || (signedIn() && resource.data.get('ownerId', '') == uid()
                       && request.resource.data.ownerId == uid()
+                      && string(request.resource.data.id) == id
                       && request.resource.data.approvalStatus in [resource.data.get('approvalStatus', 'approved'), 'pending']);
       allow delete: if isAdmin() || (signedIn() && resource.data.get('ownerId', '') == uid());
     }
@@ -50,27 +53,44 @@ service cloud.firestore {
     match /bookings/{id} {
       allow read: if isAdmin() || isWebhook() || mine();
 
-      // Trường `id` phải đúng mã tài liệu (máy nhận tìm đơn theo trường này). Mã "BK-123456-2" chỉ hợp lệ
-      // khi cùng người đặt sở hữu "BK-123456-1", để không ai ghép đơn của mình vào mã của người khác.
+      // Trường `id` phải đúng mã tài liệu (máy nhận tìm đơn theo trường này). Mã "BK-123456789-2" chỉ hợp lệ
+      // khi cùng người đặt sở hữu "BK-123456789-1", để không ai ghép đơn của mình vào mã của người khác.
       function validCode() {
+        let parts = id.split('-');
         return request.resource.data.id == id
-          && id.matches('BK-[0-9]{6}(-[0-9]{1,2})?')
-          && (id.size() == 9
-              || (!existsAfter(bookingPath(id[0:9]))
-                  && getAfter(bookingPath(id[0:9] + '-1')).data.userId == uid()));
+          && id.matches('BK-[0-9]{6,10}(-[0-9]{1,2})?')
+          && (parts.size() == 2
+              || (!existsAfter(bookingPath('BK-' + parts[1]))
+                  && getAfter(bookingPath('BK-' + parts[1] + '-1')).data.userId == uid()));
+      }
+      // Mã sân quyết định chủ sân và giá, nên tên sân ghi trên đơn phải đúng của mã đó. Sân chưa duyệt chỉ chủ sân đặt được.
+      function validVenue() {
+        let venue = venueData(request.resource.data.venueId);
+        return request.resource.data.venueName == venue.name
+          && request.resource.data.ownerId == venue.get('ownerId', 'admin_super_01')
+          && (venue.get('approvalStatus', 'approved') == 'approved' || venue.get('ownerId', 'admin_super_01') == uid());
+      }
+      // Giờ và ngày dùng để lập khóa giữ giờ; khách phải nhận hạn giữ chỗ để đơn không trả tiền tự hết hạn.
+      function validTimes() {
+        let d = request.resource.data;
+        return d.hours is list && d.hours.size() > 0 && d.hours.size() <= 19 && d.court is int
+          && d.date.matches('[0-9]{2}/[0-9]{2}/[0-9]{4}')
+          && d.day == d.date[6:10] + '-' + d.date[3:5] + '-' + d.date[0:2]
+          && (role() != 'customer' || d.get('holdMinutes', 0) == 15);
       }
       allow create: if isAdmin() || (signedIn() && validCode()
                       && request.resource.data.userId == uid()
                       && request.resource.data.status == 'Chờ xác nhận'
-                      && request.resource.data.ownerId == venueOwner(request.resource.data.venueId));
+                      && validVenue() && validTimes());
 
       allow update: if isAdmin()
         // Chủ sân xử lý đơn sân mình, chỉ đổi trạng thái.
         || (signedIn() && resource.data.get('ownerId', '') == uid() && changed().hasOnly(['status'])
             && request.resource.data.status in ['Đã xác nhận', 'Đã hủy', 'Hoàn thành'])
-        // Máy nhận webhook chỉ được chuyển đơn đang chờ sang đã xác nhận.
-        || (isWebhook() && changed().hasOnly(['status'])
-            && resource.data.status == 'Chờ xác nhận' && request.resource.data.status == 'Đã xác nhận');
+        // Máy nhận: đơn đang chờ sang đã xác nhận, hoặc hủy đơn giữ chỗ đã quá hạn.
+        || (isWebhook() && changed().hasOnly(['status']) && resource.data.status == 'Chờ xác nhận'
+            && (request.resource.data.status == 'Đã xác nhận'
+                || (request.resource.data.status == 'Đã hủy' && resource.data.get('holdMinutes', 0) > 0)));
       allow delete: if isAdmin();
     }
 
@@ -83,19 +103,41 @@ service cloud.firestore {
                       && request.resource.data.status == 'Đã đặt'
                       && getAfter(bookingPath(id)).data.userId == uid()
                       && getAfter(bookingPath(id)).data.venueId == request.resource.data.venueId
+                      && getAfter(bookingPath(id)).data.venueName == request.resource.data.venueName
                       && getAfter(bookingPath(id)).data.date == request.resource.data.date
                       && getAfter(bookingPath(id)).data.time == request.resource.data.time
                       && getAfter(bookingPath(id)).data.field == request.resource.data.field);
-      allow update: if isAdmin() || (signedIn() && get(bookingPath(id)).data.ownerId == uid()
-                      && changed().hasOnly(['status']));
+      allow update: if isAdmin()
+        || (signedIn() && get(bookingPath(id)).data.ownerId == uid() && changed().hasOnly(['status']))
+        || (isWebhook() && changed().hasOnly(['status']) && request.resource.data.status == 'Đã hủy'
+            && getAfter(bookingPath(id)).data.status == 'Đã hủy');
       allow delete: if isAdmin();
+    }
+
+    // Khóa giữ giờ: mã = sân_ngày_sân con_giờ, nên mỗi giờ của một sân con chỉ có một đơn giữ được.
+    // Đơn được ghi cùng lúc với khóa; khóa đã có thì cả lần ghi bị từ chối (không đặt trùng).
+    match /locks/{id} {
+      allow read: if isAdmin() || isWebhook();
+      function lockId(d) { return string(d.venueId) + '_' + d.day + '_' + string(d.court) + '_' + string(d.hour); }
+      function ownBooking(d) {
+        let b = getAfter(bookingPath(d.bookingId)).data;
+        return b.userId == uid() && b.venueId == d.venueId && b.day == d.day && b.court == d.court && d.hour in b.hours;
+      }
+      allow create: if signedIn() && id == lockId(request.resource.data) && (isAdmin() || ownBooking(request.resource.data));
+      // Mở lại giờ: người duyệt đơn, quản trị viên, hoặc máy nhận khi đơn đã hủy.
+      allow delete: if isAdmin()
+        || (signedIn() && get(bookingPath(resource.data.bookingId)).data.ownerId == uid())
+        || (isWebhook() && get(bookingPath(resource.data.bookingId)).data.status == 'Đã hủy');
     }
 
     match /payments/{id} {
       allow read: if isAdmin() || isWebhook() || mine();
+      // Mỗi đơn một phiếu thu (mã phiếu theo mã đơn), đúng số tiền của đơn.
       allow create: if isAdmin() || (signedIn()
                       && request.resource.data.userId == uid()
                       && request.resource.data.status == 'Đang xử lý'
+                      && id == 'PAY-' + request.resource.data.bookingId[3:request.resource.data.bookingId.size()]
+                      && getAfter(bookingPath(request.resource.data.bookingId)).data.amount == request.resource.data.amount
                       && getAfter(bookingPath(request.resource.data.bookingId)).data.userId == uid()
                       && getAfter(bookingPath(request.resource.data.bookingId)).data.ownerId == request.resource.data.ownerId);
       allow update: if isAdmin()
@@ -106,9 +148,15 @@ service cloud.firestore {
 
     match /reviews/{id} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.userId == uid()
-                      && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
-                      && request.resource.data.comment.size() <= 1000;
+      // Mã đánh giá = mã đơn: chỉ người đã đặt (đơn đã xác nhận hoặc hoàn thành) của đúng sân đó, mỗi đơn một lần.
+      function played() {
+        let d = request.resource.data;
+        let b = get(bookingPath(id)).data;
+        return d.bookingId == id && d.userId == uid() && b.userId == uid() && b.venueId == d.venueId
+          && b.status in ['Đã xác nhận', 'Hoàn thành']
+          && d.stars >= 1 && d.stars <= 5 && d.comment.size() <= 1000;
+      }
+      allow create: if isAdmin() || (signedIn() && played());
       allow update, delete: if isAdmin();
     }
 
@@ -120,8 +168,15 @@ service cloud.firestore {
     match /notifications/{id} {
       // Quản trị viên còn đọc được hộp thư chung của hệ thống.
       allow read: if signedIn() && (resource.data.userId == uid() || (isAdmin() && resource.data.userId == 'admin_super_01'));
-      allow create: if signedIn() && request.resource.data.isRead == false
-                      && request.resource.data.title.size() <= 200 && request.resource.data.message.size() <= 500;
+      // Người thường chỉ gửi được một thông báo cho chủ sân về đơn của chính mình.
+      function bookingNotice() {
+        let d = request.resource.data;
+        let b = get(bookingPath(d.bookingId)).data;
+        return b.userId == uid() && d.userId == b.ownerId && d.type == 'booking' && d.isRead == false
+          && id == 'NOTIF-' + d.bookingId[3:d.bookingId.size()]
+          && d.title.size() <= 200 && d.message.size() <= 500;
+      }
+      allow create: if isAdmin() || (signedIn() && bookingNotice());
       allow update: if signedIn() && (resource.data.userId == uid() || isAdmin()) && changed().hasOnly(['isRead']);
       allow delete: if isAdmin();
     }

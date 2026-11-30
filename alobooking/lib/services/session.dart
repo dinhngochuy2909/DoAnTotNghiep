@@ -4,12 +4,17 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import 'firebase_config.dart';
+import 'log.dart';
+import 'platform/local_store.dart';
 
-/// Token đăng nhập của Firebase Authentication, chỉ giữ trong bộ nhớ (tải lại trang là phải đăng nhập lại).
+/// Token đăng nhập của Firebase Authentication. ID token chỉ giữ trong bộ nhớ; refresh token được lưu ở trình
+/// duyệt (như SDK Firebase vẫn làm) để tải lại trang không phải đăng nhập lại. Đăng xuất thì xóa.
 ///
 /// Mọi yêu cầu tới Firestore gắn token này qua [headers] để luật bảo mật biết người gọi là ai.
 class Session {
   Session._();
+
+  static const _storeKey = 'alobooking_refresh_token';
 
   static String? _idToken;
   static String? _refreshToken;
@@ -21,11 +26,26 @@ class Session {
     _idToken = idToken;
     _refreshToken = refreshToken;
     _expiresAt = DateTime.now().add(Duration(seconds: expiresInSeconds));
+    writeStoredText(_storeKey, refreshToken);
   }
 
   static void clear() {
     _idToken = null;
     _refreshToken = null;
+    removeStoredText(_storeKey);
+  }
+
+  /// Khôi phục phiên đã nhớ. Trả về uid, hoặc null nếu chưa từng đăng nhập hay token không còn dùng được.
+  static Future<String?> restore() async {
+    final saved = readStoredText(_storeKey);
+    if (saved == null || saved.isEmpty) return null;
+    _refreshToken = saved;
+    final uid = await _refresh();
+    if (uid == null) {
+      _idToken = null;
+      _refreshToken = null;
+    }
+    return uid;
   }
 
   /// Header cho một yêu cầu: kèm `Authorization` nếu đã đăng nhập, `Content-Type` nếu có thân JSON.
@@ -40,7 +60,8 @@ class Session {
     };
   }
 
-  static Future<void> _refresh() async {
+  /// Đổi refresh token lấy ID token mới; trả về uid nếu được.
+  static Future<String?> _refresh() async {
     try {
       final res = await http.post(
         Uri.parse('${FirebaseConfig.tokenUrl}?key=${FirebaseConfig.apiKey}'),
@@ -54,10 +75,22 @@ class Session {
           refreshToken: data['refresh_token'] as String,
           expiresInSeconds: int.tryParse('${data['expires_in']}') ?? 3600,
         );
+        return '${data['user_id']}';
       }
-    } catch (_) {
+      // Token bị thu hồi (đổi mật khẩu, tài khoản bị khóa): quên luôn
+      if (res.statusCode == 400) removeStoredText(_storeKey);
+    } catch (e) {
       // Mất mạng: giữ token cũ, yêu cầu tiếp theo sẽ thử lại.
+      logError('Session.refresh', e);
     }
+    return null;
+  }
+
+  /// Giả lập tải lại trang: quên token trong bộ nhớ, giữ phần đã lưu.
+  @visibleForTesting
+  static void forgetMemoryForTest() {
+    _idToken = null;
+    _refreshToken = null;
   }
 
   @visibleForTesting

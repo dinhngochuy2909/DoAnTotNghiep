@@ -63,11 +63,7 @@ class ExploreHighlights {
 
   /// Giá thấp nhất trong khoảng giá niêm yết ("80k - 100k/h" -> 80000), null nếu chưa niêm yết.
   static int? lowestPrice(Venue v) {
-    final m = RegExp(r'(\d+)\s*k\s*-\s*(\d+)\s*k', caseSensitive: false).firstMatch(v.price);
-    if (m == null) return null;
-    final a = int.parse(m.group(1)!);
-    final b = int.parse(m.group(2)!);
-    final low = (a < b ? a : b) * 1000;
+    final low = (Venue.parsePriceRange(v.price)?.$1 ?? 0) * 1000;
     return low > 0 ? low : null;
   }
 

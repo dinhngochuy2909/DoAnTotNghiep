@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-// TODO: chuyển sang package:web + dart:js_interop (dart:html đã bị đánh dấu lỗi thời)
-// ignore: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:html' as html;
-// ignore: avoid_web_libraries_in_flutter
+import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
+import 'package:web/web.dart' as web;
 import '../models/venue.dart';
+import '../services/log.dart';
+import '../services/platform/local_store.dart';
 
 bool _isViewRegistered = false;
 
@@ -69,13 +69,14 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
       ui_web.platformViewRegistry.registerViewFactory(
         _viewId,
         (int id) {
-          final iframe = html.IFrameElement()
+          final iframe = web.HTMLIFrameElement()
             ..src = 'map.html'
             ..id = 'venue-map-frame'
-            ..style.border = 'none'
-            ..style.width = '100%'
-            ..style.height = '100%'
             ..allow = 'geolocation *; fullscreen *';
+          iframe.style
+            ..border = 'none'
+            ..width = '100%'
+            ..height = '100%';
           // Trước đây không bao giờ gửi danh sách sân sang trang bản đồ, nên bản đồ chỉ hiện sân mẫu cố định
           iframe.onLoad.listen((_) => _onMapFrameLoaded?.call());
           return iframe;
@@ -86,30 +87,25 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
   }
 
   void _saveVenuesToLocalStorage() {
-    try {
-      final list = widget.venues.map(_mapJson).toList();
-      html.window.localStorage['alobooking_venues'] = jsonEncode(list);
-    } catch (e) {
-      debugPrint('Error saving venues to localStorage: $e');
-    }
+    writeStoredText('alobooking_venues', jsonEncode(widget.venues.map(_mapJson).toList()));
   }
 
   void _listenToMapMessages() {
-    _messageSub = html.window.onMessage.listen((event) {
-      final data = event.data;
-      if (data == null) return;
+    _messageSub = web.window.onMessage.listen((web.MessageEvent event) {
+      final data = event.data.dartify();
+      if (data is! Map) return;
 
       try {
         final type = data['type'];
         if (type == 'VENUE_SELECTED') {
           final venueId = data['venueId'];
           if (venueId != null && widget.onVenueSelected != null) {
-            widget.onVenueSelected!(venueId as int);
+            widget.onVenueSelected!((venueId as num).toInt());
           }
         } else if (type == 'BOOK_VENUE') {
           final venueId = data['venueId'];
           if (venueId != null && widget.onBookVenue != null) {
-            widget.onBookVenue!(venueId as int);
+            widget.onBookVenue!((venueId as num).toInt());
           }
         } else if (type == 'FILTER_CHANGED') {
           final sport = data['sport'];
@@ -126,22 +122,12 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
           }
         }
       } catch (e) {
-        debugPrint('Error handling map message: $e');
+        logError('map.message', e);
       }
     });
   }
 
-  void _sendVenuesToIframe() {
-    try {
-      final iframe = html.document.getElementById('venue-map-frame') as html.IFrameElement?;
-      if (iframe != null && iframe.contentWindow != null) {
-        final list = widget.venues.map(_mapJson).toList();
-        iframe.contentWindow!.postMessage({'type': 'SET_VENUES', 'venues': list}, '*');
-      }
-    } catch (e) {
-      debugPrint('Error sending venues to iframe: $e');
-    }
-  }
+  void _sendVenuesToIframe() => _postToMap({'type': 'SET_VENUES', 'venues': widget.venues.map(_mapJson).toList()});
 
   @override
   void didUpdateWidget(covariant VenueMapViewWidget oldWidget) {
@@ -156,14 +142,7 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
     }
   }
 
-  void _sendFilterToIframe(String sport) {
-    try {
-      final iframe = html.document.getElementById('venue-map-frame') as html.IFrameElement?;
-      if (iframe != null && iframe.contentWindow != null) {
-        iframe.contentWindow!.postMessage({'type': 'FILTER_SPORT', 'sport': sport}, '*');
-      }
-    } catch (_) {}
-  }
+  void _sendFilterToIframe(String sport) => _postToMap({'type': 'FILTER_SPORT', 'sport': sport});
 
   @override
   void dispose() {
@@ -179,14 +158,18 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
 }
 
 void openMapInNewTab() {
-  html.window.open('map.html', '_blank');
+  web.window.open('map.html', '_blank');
 }
 
-void triggerLocateUser() {
+void triggerLocateUser() => _postToMap({'type': 'LOCATE_USER'});
+
+/// Gửi một thông điệp sang trang bản đồ trong iframe (nếu đang hiện).
+void _postToMap(Map<String, Object?> message) {
   try {
-    final iframe = html.document.getElementById('venue-map-frame') as html.IFrameElement?;
-    if (iframe != null && iframe.contentWindow != null) {
-      iframe.contentWindow!.postMessage({'type': 'LOCATE_USER'}, '*');
-    }
-  } catch (_) {}
+    final frame = web.document.getElementById('venue-map-frame');
+    if (frame == null || !frame.isA<web.HTMLIFrameElement>()) return;
+    (frame as web.HTMLIFrameElement).contentWindow?.postMessage(message.jsify(), '*'.toJS);
+  } catch (e) {
+    logError('map.post', e);
+  }
 }

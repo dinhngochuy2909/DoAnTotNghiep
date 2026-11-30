@@ -1,0 +1,15 @@
+{
+  "note": "Giá sân + khung giờ đặt -> số tiền (đồng). App (BookingSlots.priceForHour) và máy nhận thanh toán (expectedPrice) phải ra cùng số.",
+  "cases": [
+    {"price": "80k - 100k/h", "time": "05:00 - 06:00", "amount": 80000},
+    {"price": "80k - 100k/h", "time": "15:00 - 17:00", "amount": 180000},
+    {"price": "80k - 100k/h", "time": "16:00 - 17:00", "amount": 100000},
+    {"price": "80k - 100k/h", "time": "21:00 - 23:00", "amount": 180000},
+    {"price": "100k - 80k/h", "time": "18:00 - 19:00, 22:00 - 23:00", "amount": 180000},
+    {"price": "120K - 150K/h", "time": "08:00 - 10:00", "amount": 240000},
+    {"price": "200k-300k/trận", "time": "19:00 - 20:00", "amount": 300000},
+    {"price": "90 k - 110 k / h", "time": "12:00 - 13:00", "amount": 90000},
+    {"price": "Liên hệ", "time": "05:00 - 06:00", "amount": 150000},
+    {"price": "", "time": "18:00 - 20:00", "amount": 300000}
+  ]
+}

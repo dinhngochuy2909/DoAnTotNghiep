@@ -49,7 +49,7 @@ class InfoPages {
   InfoPages._();
 
   /// Ngày cập nhật nội dung các trang điều khoản/chính sách.
-  static const updated = 'Cập nhật lần cuối: 21/11/2026';
+  static const updated = 'Cập nhật lần cuối: 30/11/2026';
 
   static const about = InfoPage(
     id: InfoPageId.about,
@@ -91,7 +91,7 @@ class InfoPages {
         'Tìm sân bằng ô tìm kiếm, bộ lọc theo môn ở trang chủ hoặc mở Bản đồ.',
         'Mở sân bạn chọn để xem giá, giờ mở cửa, tiện ích, hình ảnh và đánh giá, rồi bấm "ĐẶT LỊCH NGAY".',
         'Chọn ngày, sau đó chạm vào các ô trắng trên bảng để chọn sân con và khung giờ. Ô đã có người đặt, đang khóa hoặc bảo trì, hay đang có sự kiện thì không chọn được.',
-        'Kiểm tra tổng số giờ và tổng tiền rồi xác nhận. Đơn được ghi nhận ở trạng thái "Chờ xác nhận".',
+        'Kiểm tra tổng số giờ và tổng tiền rồi xác nhận. Đơn được ghi nhận ở trạng thái "Chờ xác nhận" và giữ chỗ 15 phút để bạn chuyển khoản.',
         'Chuyển khoản theo mã VietQR với đúng số tiền và nội dung chuyển khoản của đơn. Khi tiền về, đơn được xác nhận.',
         'Theo dõi đơn trong mục "Sân đã đặt" (Tất cả, Sắp diễn ra, Đã hoàn tất, Đã hủy).',
       ]),
@@ -113,7 +113,7 @@ class InfoPages {
       FaqItem('Tôi có thể trả tiền mặt tại sân không?',
           'Với lượt đặt qua AloBooking, thanh toán chỉ bằng chuyển khoản ngân hàng qua mã VietQR, không nhận tiền mặt.'),
       FaqItem('Làm sao biết đơn của tôi đã được xác nhận?',
-          'Khi tiền về đúng số tiền và nội dung, hệ thống tự xác nhận đơn và màn hình thanh toán báo thành công. Nếu chưa tự xác nhận, đơn ở trạng thái "Chờ xác nhận" cho tới khi chủ sân (hoặc ban quản lý) kiểm tra. Bạn xem trạng thái trong mục "Sân đã đặt".'),
+          'Khi tiền về đúng số tiền và nội dung, hệ thống tự xác nhận đơn và màn hình thanh toán báo thành công. Quá 15 phút giữ chỗ mà chưa nhận được tiền thì đơn tự hủy và giờ được mở lại; nếu bạn đã chuyển tiền (sai số tiền hoặc nội dung), hãy liên hệ chủ sân. Bạn xem trạng thái trong mục "Sân đã đặt".'),
       FaqItem('Tôi muốn hủy lượt đặt thì làm thế nào?',
           'Ứng dụng không hỗ trợ khách tự hủy lượt đã đặt. Nếu có sự cố, hãy liên hệ chủ sân hoặc ban quản lý; '
               'việc hoàn tiền (nếu có) do chủ sân xử lý theo chính sách của sân.'),
@@ -206,6 +206,8 @@ class InfoPages {
       ]),
       InfoSection('Lưu ở đâu', paragraphs: [
         'Dữ liệu được lưu trên Google Cloud Firestore.',
+        'Trình duyệt của bạn giữ mã duy trì đăng nhập (không phải mật khẩu) để không phải đăng nhập lại; bấm đăng xuất thì mã này được xóa. '
+            'Trên máy dùng chung, hãy đăng xuất sau khi dùng xong.',
       ]),
       InfoSection('Dùng vào việc gì', paragraphs: [
         'Tạo tài khoản và đăng nhập, xử lý đặt sân, đối soát thanh toán, hiển thị đánh giá, thống kê cho chủ sân và ban quản lý. '
@@ -232,7 +234,7 @@ class InfoPages {
       InfoSection('Thanh toán', bullets: [
         'AloBooking chỉ nhận chuyển khoản ngân hàng qua mã VietQR (chuẩn NAPAS 247), không nhận tiền mặt.',
         'Sau khi xác nhận đặt, bạn nhận mã QR kèm số tiền và nội dung chuyển khoản. Hãy chuyển đúng số tiền và nội dung để đơn được đối soát.',
-        'Đơn ở trạng thái "Chờ xác nhận" cho tới khi tiền về đúng số tiền và nội dung, lúc đó đơn tự chuyển sang "Đã xác nhận". Nếu chưa tự chuyển (chuyển thiếu, sai nội dung...), chủ sân hoặc ban quản lý kiểm tra rồi xác nhận.',
+        'Đơn ở trạng thái "Chờ xác nhận" cho tới khi tiền về đúng số tiền và nội dung, lúc đó đơn tự chuyển sang "Đã xác nhận". Chỗ được giữ 15 phút: quá hạn mà chưa nhận đúng tiền thì đơn tự hủy, khoản đã chuyển được chủ sân đối chiếu và hoàn lại ngoài ứng dụng.',
         'Nếu hệ thống chưa tạo được mã QR, hãy liên hệ ban quản lý để nhận thông tin chuyển khoản cho đơn của bạn.',
       ]),
       InfoSection('Giá', paragraphs: [

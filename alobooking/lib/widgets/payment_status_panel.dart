@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../services/firestore_service.dart';
+import '../services/log.dart';
 
 /// Trạng thái của lần thanh toán đang theo dõi.
 enum PaymentState { waiting, paid, cancelled, timedOut }
@@ -25,7 +27,7 @@ class PaymentStatusPanel extends StatefulWidget {
     required this.fetch,
     required this.onPaid,
     this.interval = const Duration(seconds: 4),
-    this.timeout = const Duration(minutes: 10),
+    this.timeout = const Duration(minutes: FirestoreService.holdMinutes),
   });
 
   /// Từ danh sách trạng thái: tất cả đã xác nhận thì xong; có đơn bị hủy thì dừng.
@@ -64,7 +66,8 @@ class _PaymentStatusPanelState extends State<PaymentStatusPanel> {
     List<String>? statuses;
     try {
       statuses = await widget.fetch(widget.bookingIds);
-    } catch (_) {
+    } catch (e) {
+      logError('payment_status_panel._poll', e);
       statuses = null;
     }
     _busy = false;
@@ -100,7 +103,7 @@ class _PaymentStatusPanelState extends State<PaymentStatusPanel> {
       PaymentState.timedOut => (
           const Color(0xFFFBBF24),
           const Icon(Icons.schedule_rounded, color: Color(0xFFFBBF24), size: 20),
-          'Chưa nhận được thanh toán. Đơn vẫn ở trạng thái "Chờ xác nhận"; xem lại trong mục Sân đã đặt.',
+          'Chưa nhận được thanh toán trong thời gian giữ chỗ nên đơn sẽ được hủy. Nếu bạn đã chuyển tiền, hãy liên hệ chủ sân.',
         ),
     };
     return Container(

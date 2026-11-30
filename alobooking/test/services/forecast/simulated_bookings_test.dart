@@ -117,6 +117,37 @@ void main() {
       expect(cv.coverage, inInclusiveRange(0.7, 0.95), reason: 'khoảng 80% phải phủ khoảng 80% ngày thật: ${cv.coverage}');
     });
 
+    test('Kiểm định chéo: sai ít hơn "cùng thứ tuần trước" và "trung bình 7 ngày trước"', () {
+      expect(cv.baselineDays, greaterThan(300));
+      expect(cv.beatsSimple, isTrue, reason: cv.toString());
+    });
+
+    // Chặt hơn kiểm định chéo: mô hình chỉ được học từ các ngày TRƯỚC ngày cần đoán, như khi dùng thật.
+    test('Đánh giá theo thời gian: cứ mỗi tuần học lại từ quá khứ rồi đoán 7 ngày tới', () {
+      final obs = BookingCountModel.observationsFromBookings(sim.bookings, wx, today: DateTime(2026, 11, 24));
+      var n = 0;
+      var byModel = 0.0, byMean = 0.0, byLastWeek = 0.0, byMoving = 0.0;
+      for (var start = 56; start < obs.length; start += 7) {
+        final m = BookingCountModel.fit(obs.sublist(0, start));
+        final average = obs.sublist(start - 7, start).fold<int>(0, (s, o) => s + o.count) / 7;
+        for (var i = start; i < start + 7 && i < obs.length; i++) {
+          final actual = obs[i].count;
+          // thời tiết lấy số đo thật của ngày đó (khi dùng thật là dự báo thời tiết, sai số sẽ lớn hơn một chút)
+          byModel += (m.predict(obs[i].date, weather: obs[i].weather).expected - actual).abs();
+          byMean += (m.meanPerDay - actual).abs();
+          byLastWeek += (obs[i - 7].count - actual).abs();
+          byMoving += (average - actual).abs();
+          n++;
+        }
+      }
+      // ignore: avoid_print
+      print('Theo thời gian, $n ngày | mô hình ${(byModel / n).toStringAsFixed(2)} | tuần trước ${(byLastWeek / n).toStringAsFixed(2)} | '
+          'TB 7 ngày ${(byMoving / n).toStringAsFixed(2)} | TB quá khứ ${(byMean / n).toStringAsFixed(2)}');
+      expect(byModel, lessThan(byLastWeek));
+      expect(byModel, lessThan(byMoving));
+      expect(byModel, lessThan(byMean));
+    });
+
     test('Dự đoán một thứ Bảy mưa to thấp hơn thứ Bảy đẹp trời cùng mùa', () {
       const fine = WeatherInput(tempMax: 28, tempMin: 20, rainMm: 0);
       const wet = WeatherInput(tempMax: 28, tempMin: 20, rainMm: 12);

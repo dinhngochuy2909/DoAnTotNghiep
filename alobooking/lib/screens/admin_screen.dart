@@ -19,6 +19,7 @@ import '../services/forecast/booking_count_service.dart';
 import '../services/forecast/demand_forecast_service.dart';
 import '../services/forecast/simulated_bookings.dart';
 import '../services/weather/weather_service.dart';
+import '../services/log.dart';
 
 part 'admin/admin_shell.dart';
 part 'admin/admin_overview_tab.dart';
@@ -161,7 +162,8 @@ class _AdminScreenState extends State<AdminScreen> {
         _isLoading = false;
       });
       _refreshCountReport();
-    } catch (_) {
+    } catch (e) {
+      logError('admin_screen._loadData', e);
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -200,7 +202,8 @@ class _AdminScreenState extends State<AdminScreen> {
         _countReport = report;
         _countBusy = false;
       });
-    } catch (_) {
+    } catch (e) {
+      logError('admin_screen._refreshCountReport', e);
       if (mounted) setState(() => _countBusy = false);
     }
   }

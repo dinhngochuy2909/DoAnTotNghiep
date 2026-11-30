@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../forecast/booking_count_model.dart' show WeatherInput;
 import '../forecast/demand_forecast_service.dart' show VnCalendar;
+import '../log.dart';
 
 /// Thời tiết THẬT của những ngày đã qua ở Hà Nội (Open-Meteo, miễn phí, không cần key),
 /// dùng để ghép với số đơn đặt sân từng ngày khi huấn luyện mô hình dự đoán.
@@ -41,7 +42,9 @@ class WeatherHistoryService {
         if (hi == null || lo == null || mm == null) continue;
         out[dates[i]] = WeatherInput(tempMax: hi, tempMin: lo, rainMm: mm);
       }
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_history_service.parseDaily', e);
+    }
     return out;
   }
 
@@ -92,7 +95,9 @@ class WeatherHistoryService {
       );
       final res = await http.get(url).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) _store(parseDaily(json.decode(res.body) as Map<String, dynamic>), today);
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_history_service._fetchArchive', e);
+    }
   }
 
   static Future<void> _fetchRecent(DateTime a, DateTime b, DateTime today) async {
@@ -104,7 +109,9 @@ class WeatherHistoryService {
       );
       final res = await http.get(url).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) _store(parseDaily(json.decode(res.body) as Map<String, dynamic>), today);
-    } catch (_) {}
+    } catch (e) {
+      logError('weather_history_service._fetchRecent', e);
+    }
   }
 
   static void _store(Map<String, WeatherInput> days, DateTime today) {

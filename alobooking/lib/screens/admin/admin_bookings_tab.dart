@@ -473,7 +473,7 @@ extension _AdminBookingsTab on _AdminScreenState {
               final venue = _venues.firstWhere((v) => v.name == venueName);
               final courtNo = (int.tryParse(courtCtrl.text.trim()) ?? 1).clamp(1, venue.courts);
               final fieldName = '${Venue.courtLabel(venue.type)} $courtNo';
-              final bookingId = 'BK-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+              final bookingId = FirestoreService.newBookingCode();
               final newBooking = BookingItem(
                 id: bookingId,
                 customer: custCtrl.text.trim(),

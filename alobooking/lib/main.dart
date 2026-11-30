@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
+import 'services/auth_service.dart';
 import 'services/navigator_key.dart';
 import 'widgets/app_scroll_behavior.dart';
 import 'widgets/device_simulator_wrapper.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Khôi phục phiên đăng nhập đã nhớ; mạng chậm thì vẫn mở app ở chế độ khách sau vài giây
+  await AuthService.restore().timeout(const Duration(seconds: 4), onTimeout: () {});
   runApp(const AlobookingApp());
 }
 

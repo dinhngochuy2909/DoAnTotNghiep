@@ -306,6 +306,23 @@ void main() {
       expect(cv.improvementOverMean, lessThan(0.15), reason: cv.toString());
     });
 
+    test('Hai cách đoán đơn giản được tính đúng trên các ngày có số liệu tuần trước đó', () {
+      // Số đơn lặp lại đúng theo tuần: "cùng thứ tuần trước" đoán trúng, trung bình 7 ngày thì không
+      final weekly = [for (var i = 0; i < 28; i++) DayObs(DateTime(2025, 1, 6 + i), i % 7 == 5 ? 11 : 4)];
+      final cv = BookingCountModel.crossValidate(weekly)!;
+      expect(cv.baselineDays, 21);
+      expect(cv.maeLastWeek, 0);
+      // trung bình 7 ngày liền trước luôn là 5: thứ Bảy sai 6, sáu ngày còn lại sai 1
+      expect(cv.maeMovingAvg, closeTo(12 / 7, 1e-9));
+      expect(cv.beatsSimple, isFalse, reason: 'mô hình không đoán trúng tuyệt đối thì phải nói là chưa hơn');
+    });
+
+    test('Chưa đủ một tuần thì không so với cách đoán đơn giản', () {
+      final cv = BookingCountModel.crossValidate(_simulate(days: 7))!;
+      expect(cv.baselineDays, 0);
+      expect(cv.beatsSimple, isFalse);
+    });
+
     test('Nhiều ngày (>40) dùng 10 phần và vẫn chạy', () {
       final cv = BookingCountModel.crossValidate(_simulate(days: 300, seed: 51))!;
       expect(cv.days, 300);

@@ -7,6 +7,9 @@ class NotificationItem {
   bool isRead;
   final DateTime createdAt;
 
+  /// Đơn mà thông báo nói tới; luật chỉ cho khách gửi thông báo kèm đơn vừa đặt của mình.
+  final String bookingId;
+
   NotificationItem({
     required this.id,
     required this.userId,
@@ -15,6 +18,7 @@ class NotificationItem {
     this.type = 'system',
     this.isRead = false,
     DateTime? createdAt,
+    this.bookingId = '',
   }) : createdAt = createdAt ?? DateTime.now();
 
   factory NotificationItem.fromFirestoreFields(String docId, Map<String, dynamic> fields) {
@@ -26,6 +30,7 @@ class NotificationItem {
       type: fields['type']?['stringValue'] ?? 'system',
       isRead: fields['isRead']?['booleanValue'] ?? false,
       createdAt: DateTime.tryParse(fields['createdAt']?['stringValue'] ?? '') ?? DateTime.now(),
+      bookingId: fields['bookingId']?['stringValue'] ?? '',
     );
   }
 
@@ -38,6 +43,7 @@ class NotificationItem {
       'type': {'stringValue': type},
       'isRead': {'booleanValue': isRead},
       'createdAt': {'stringValue': createdAt.toIso8601String()},
+      if (bookingId.isNotEmpty) 'bookingId': {'stringValue': bookingId},
     };
   }
 }
