@@ -3,6 +3,7 @@ erDiagram
   USERS ||--o{ VENUES : "sở hữu (ownerId)"
   VENUES ||--o{ BOOKINGS : "được đặt (venueId)"
   BOOKINGS ||--|| SLOTS : "lịch bận công khai (cùng mã)"
+  BOOKINGS ||--o{ LOCKS : "giữ từng giờ (bookingId)"
   VENUES ||--o{ REVIEWS : "nhận (venueId)"
   USERS ||--o{ REVIEWS : "viết (userId)"
   BOOKINGS ||--o| PAYMENTS : "có phiếu thu (bookingId)"
@@ -35,6 +36,18 @@ erDiagram
     string userId FK
     string ownerId FK
     int venueId FK
+    string day
+    int court
+    int_list hours
+    int holdMinutes
+  }
+  LOCKS {
+    string id PK "sân_ngày_sân con_giờ"
+    string bookingId FK
+    int venueId FK
+    string day
+    int court
+    int hour
   }
   SLOTS {
     string id PK
@@ -54,7 +67,7 @@ erDiagram
     string ownerId FK
   }
   REVIEWS {
-    string id PK
+    string id PK "trùng mã đơn đã chơi"
     int venueId FK
     string userId FK
     int stars

@@ -11,7 +11,8 @@ sequenceDiagram
   APP-->>KH: Sơ đồ ô trống, đã đặt
   KH->>APP: Xác nhận đặt
   APP->>FS: Đọc lại lịch, kiểm tra trùng
-  APP->>FS: Ghi một lần: đơn (Chờ xác nhận), lịch bận, phiếu thu
+  APP->>FS: Ghi một lần: đơn (Chờ xác nhận), lịch bận, phiếu thu, khóa từng giờ
+  Note over APP,FS: Khóa đã tồn tại (người khác vừa giữ) thì cả lần ghi bị từ chối
   APP->>FS: Ghi thông báo cho chủ sân
   APP-->>KH: Mã VietQR, chờ tiền về
   KH->>SP: Chuyển khoản (qua ngân hàng)
@@ -19,6 +20,7 @@ sequenceDiagram
   APP->>FS: Hỏi trạng thái đơn mỗi 4 giây
   FS-->>APP: Đã xác nhận
   APP-->>KH: Dấu tích, đặt sân thành công
+  Note over APP,SP: Quá 15 phút chưa trả tiền: máy nhận hủy đơn, gỡ khóa giờ
   Note over CS,APP: Khi chưa tự xác nhận được (chuyển thiếu, sai nội dung)
   CS->>APP: Mở tab Đơn Đặt
   APP->>FS: Đọc đơn của sân mình

@@ -1,6 +1,6 @@
 # AloBooking – Đồ án tốt nghiệp
 
-Ứng dụng đặt sân thể thao (Flutter Web, dữ liệu trên Firestore). Có ba vai trò: khách đặt sân, chủ sân duyệt đơn của sân mình, admin quản trị hệ thống.
+Ứng dụng đặt sân thể thao (Flutter, bản chính chạy trên web, dữ liệu trên Firestore). Có ba vai trò: khách đặt sân, chủ sân duyệt đơn của sân mình, admin quản trị hệ thống.
 
 ## Cấu trúc thư mục
 
@@ -19,7 +19,7 @@
 │   │       ├── ai/             Chatbot: Gemini + tra cứu RAG
 │   │       ├── forecast/       Dự báo số đơn đặt sân, đơn mô phỏng
 │   │       ├── weather/        Thời tiết Open-Meteo (hiện tại, dự báo, lịch sử)
-│   │       └── platform/       Mã riêng cho web (chọn ảnh, vị trí, bộ nhớ đệm)
+│   │       └── platform/       Mã riêng cho web (chọn ảnh, vị trí, bộ nhớ trình duyệt)
 │   ├── test/                   Test tự động, cấu trúc phản chiếu lib/
 │   ├── tool/                   Script Python lấy dữ liệu (tin RSS, thời tiết, đơn mô phỏng), chuyển dữ liệu
 │   │   └── data/               Dữ liệu các script ghi ra (CSV, JSON)
@@ -33,7 +33,7 @@
 └── docs/
     ├── report/                 Báo cáo đồ án (.docx và bản .md), slide, checklist
     ├── diagrams/               Sơ đồ use case, dữ liệu, kiến trúc, hoạt động…
-    ├── archive/                Bản cũ: web admin viết bằng Vue, sơ đồ phương án ban đầu
+    ├── archive/                Sơ đồ phương án ban đầu
     └── dac-ta-yeu-cau.md       Đặc tả yêu cầu
 ```
 
@@ -56,6 +56,14 @@ flutter run -d web-server --web-port 8801 --web-hostname localhost --dart-define
 ```
 
 Mở http://localhost:8801/.
+
+## Bản Android
+
+```
+flutter build apk --release --dart-define-from-file=dart_defines.json --dart-define=GEMINI_API_KEY=
+```
+
+Cần Android SDK và Java 17 trở lên (biến `JAVA_HOME`). Trên Windows, nếu đường dẫn dự án có dấu tiếng Việt thì chép sang đường dẫn không dấu rồi build. Bản đồ, chọn ảnh, định vị và nhớ đăng nhập hiện chỉ có trên web. APK đang ký bằng khóa debug nên chỉ để chạy thử, chưa phát hành được.
 
 ## Đưa lên web (Firebase Hosting)
 
@@ -87,12 +95,18 @@ flutter test test/integration/gemini_live_test.dart --dart-define-from-file=dart
 Luật bảo mật, máy nhận webhook và luồng đặt sân chạy trên bộ mô phỏng Firebase (cần Java 21, không đụng dữ liệu thật):
 
 ```
-firebase emulators:exec --only firestore,auth --project demo-alobooking "node --test firestore-tests/rules.test.mjs && node --test firestore-tests/worker.emulator.test.mjs && flutter test test/integration/emulator_flow_test.dart --dart-define=FIREBASE_EMULATOR=127.0.0.1 --dart-define=FIREBASE_PROJECT=demo-alobooking"
+firebase emulators:exec --only firestore,auth --project demo-alobooking "node --test firestore-tests/rules.test.mjs && node --test firestore-tests/worker.emulator.test.mjs && flutter test --concurrency=1 test/integration/emulator_flow_test.dart test/integration/emulator_admin_test.dart --dart-define=FIREBASE_EMULATOR=127.0.0.1 --dart-define=FIREBASE_PROJECT=demo-alobooking"
 ```
 
 Trên Windows, bộ mô phỏng không mở được thư mục có dấu tiếng Việt: chép dự án sang đường dẫn không dấu để chạy lệnh trên.
 
+Hai bộ dữ liệu kiểm thử nằm trong `alobooking/test/data/`: `chatbot_questions.json` đo phần hiểu câu hỏi của trợ lý (số câu đúng được in ra khi chạy), `price_vectors.json` giữ cho cách tính tiền của app và máy nhận khớp nhau.
+
 Test gọi Gemini tự bỏ qua khi không truyền khóa. Trên GitHub Actions, thêm secret `GEMINI_API_KEY` thì bước này mới chạy.
+
+## Giữ chỗ và chống đặt trùng
+
+Mỗi giờ của một sân con là một tài liệu trong `locks`, ghi cùng lần với đơn và chỉ tạo được một lần. Đơn khách đặt giữ chỗ 15 phút; máy nhận chạy 5 phút một lần để hủy đơn quá hạn chưa trả tiền. Khi đưa bản này lên hệ thống thật, phải cập nhật **cùng lúc** web, luật Firestore và máy nhận: bản web cũ và luật mới không dùng chung được.
 
 ## Tự xác nhận thanh toán qua SePay
 

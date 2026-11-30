@@ -12,7 +12,7 @@ Tài liệu mô tả đúng sản phẩm hiện có trong mã nguồn. Những p
 ## 1. PHẠM VI ĐỀ TÀI
 
 ### 1.1 Mô tả tổng quan
-Ứng dụng web đặt sân thể thao (cầu lông, pickleball, bóng đá, tennis, bóng rổ), dữ liệu sân tập trung ở Hà Nội:
+Ứng dụng đặt sân thể thao (bản chính chạy trên web) (cầu lông, pickleball, bóng đá, tennis, bóng rổ), dữ liệu sân tập trung ở Hà Nội:
 - **Khách hàng** tìm sân, xem lịch trống theo sân con và theo giờ, đặt sân và thanh toán bằng chuyển khoản VietQR; đơn tự xác nhận khi tiền về (qua SePay).
 - **Chủ sân** quản lý cụm sân của mình và tự duyệt đơn đặt.
 - **Quản trị viên** duyệt cụm sân đăng mới, theo dõi đơn, thanh toán, khách hàng, tin tức, thống kê và dự báo.
@@ -22,7 +22,7 @@ Tài liệu mô tả đúng sản phẩm hiện có trong mã nguồn. Những p
 
 | Thành phần | Mô tả | Công nghệ |
 |---|---|---|
-| Ứng dụng | Toàn bộ giao diện và nghiệp vụ, chạy trong trình duyệt | Flutter Web / Dart |
+| Ứng dụng | Toàn bộ giao diện và nghiệp vụ; bản chính chạy trong trình duyệt, cùng mã build được bản Android | Flutter / Dart |
 | Cơ sở dữ liệu | Cloud Firestore, ứng dụng gọi REST API kèm ID token; luật bảo mật theo vai trò | Firestore REST, Security Rules |
 | Xác thực | Firebase Authentication (email, mật khẩu); `users/{uid}` lưu hồ sơ và vai trò | Identity Toolkit REST |
 | Chatbot | Truy xuất dữ liệu (lọc + BM25) rồi sinh câu trả lời | RAG + Gemini API |
@@ -75,14 +75,16 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 ### 2.2 Quy tắc nghiệp vụ
 
 **Đặt sân**
-- Lịch hiển thị theo sân con và giờ từ 05:00 đến 24:00; ô giờ có trạng thái trống, đã đặt hoặc tạm khóa.
+- Lịch hiển thị theo sân con và giờ từ 05:00 đến 24:00; ô giờ có trạng thái trống, đã đặt hoặc tạm khóa. Giờ đã qua trong ngày bị khóa.
 - Số sân con mặc định theo môn khi chủ sân chưa khai báo: cầu lông 8, pickleball 6, bóng đá 4, tennis 4, bóng rổ 2.
 - Ca giờ vàng 16:00 – 22:00 tính giá cao, giờ còn lại tính giá thấp trong khoảng giá chủ sân khai báo.
-- Lịch được tải lại ngay trước khi ghi đơn để phát hiện trùng giờ.
+- Chống đặt trùng ở máy chủ: mỗi giờ của một sân con trong một ngày có một khóa `locks/{sân}_{ngày}_{sân con}_{giờ}`, ghi cùng lần với đơn và chỉ tạo được khi chưa tồn tại. Hai người đặt cùng giờ thì chỉ người ghi trước thành công, người sau bị từ chối cả đơn.
+- Đặt nhiều sân con trong một lần cũng được cả hoặc không.
+- Khách đặt trên ứng dụng được giữ chỗ **15 phút**: quá hạn chưa nhận được tiền thì máy nhận tự chuyển đơn sang "Đã hủy" và mở lại giờ (chạy 5 phút một lần). Đơn do quản trị viên nhập tại quầy không bị hạn này.
+- Mã đơn là `BK` và 9 chữ số ngẫu nhiên.
 - Trạng thái đơn: Chờ xác nhận → Đã xác nhận → Hoàn thành, hoặc Đã hủy ([sơ đồ](diagrams/trang-thai-don-dat.png)).
-- Khách **không tự hủy** được đơn. Chỉ đơn đang chờ xác nhận mới hủy được trên ứng dụng, do chủ sân (hoặc quản trị viên với sân do hệ thống quản lý) thực hiện; đơn đã xác nhận không có nút hủy, sự cố và hoàn tiền xử lý ngoài ứng dụng.
-
-- Đơn, dòng lịch bận và phiếu thu được ghi trong một lần (được cả hoặc không).
+- Khách **không tự hủy** được đơn. Chỉ đơn đang chờ xác nhận mới hủy được trên ứng dụng, do chủ sân (hoặc quản trị viên với sân do hệ thống quản lý) thực hiện; đơn đã xác nhận không có nút hủy, sự cố và hoàn tiền xử lý ngoài ứng dụng. Hủy đơn thì khóa giữ giờ được gỡ.
+- Đơn, dòng lịch bận, phiếu thu và khóa giữ giờ được ghi trong một lần (được cả hoặc không).
 - Ô giờ đã đặt công khai ở collection `slots`, không có tên, số điện thoại hay số tiền.
 
 **Tài khoản**
@@ -92,7 +94,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Chỉ chuyển khoản qua mã VietQR đúng số tiền, nội dung là mã đơn.
 - Phiếu thu: Đang xử lý → Thành công hoặc Đã hoàn tiền.
 - Tự xác nhận: SePay gửi webhook có chữ ký HMAC khi tiền về; máy nhận kiểm tra đúng tài khoản, đúng mã đơn trong nội dung, đủ số tiền, và số tiền trên đơn không thấp hơn bảng giá của sân rồi mới xác nhận. Máy nhận đăng nhập bằng tài khoản riêng chỉ được xác nhận đơn. Không đạt thì chủ sân xử lý thủ công.
-- Màn thanh toán hỏi trạng thái đơn mỗi 4 giây (tối đa 10 phút), được xác nhận thì báo thành công và chuyển sang lịch đã đặt.
+- Màn thanh toán hỏi trạng thái đơn mỗi 4 giây (tối đa 15 phút giữ chỗ), được xác nhận thì báo thành công và chuyển sang lịch đã đặt.
 - Hoàn tiền do chủ sân xử lý ngoài ứng dụng.
 
 **Quản lý sân và duyệt**
@@ -100,22 +102,23 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Chủ sân chỉ sửa, xóa sân và duyệt đơn của sân có `ownerId` là mình; quản trị viên duyệt đơn của sân do hệ thống quản lý.
 
 **Đánh giá**
-- Chỉ khách đã chơi xong tại sân mới được viết đánh giá.
+- Chỉ khách có đơn "Đã xác nhận" hoặc "Hoàn thành" tại đúng sân đó mới viết được đánh giá, mỗi đơn một lần; luật Firestore kiểm tra, không chỉ giao diện.
 
 **Chatbot và dự báo**
 - Chatbot chỉ đọc sân đã duyệt, không phải sân minh họa; khi không gọi được Gemini thì trình bày trực tiếp dữ liệu đã truy xuất ([quy trình](diagrams/chatbot-rag.png)).
-- Dự báo số đơn 7 ngày tới từ thứ trong tuần, ngày lễ và Tết, mùa, mưa, nhiệt độ; đánh giá bằng kiểm định chéo (MAE, RMSE, độ phủ 80%) so với hai đường cơ sở ([quy trình](diagrams/du-bao-so-don.png)).
+- Dự báo số đơn 7 ngày tới từ thứ trong tuần, ngày lễ và Tết, mùa, mưa, nhiệt độ; đánh giá bằng kiểm định chéo (MAE, RMSE, độ phủ 80%) so với "luôn đoán trung bình", "chỉ dùng giả định", "bằng cùng thứ tuần trước" và "trung bình 7 ngày trước" ([quy trình](diagrams/du-bao-so-don.png)).
 - Dữ liệu mô phỏng luôn có nhãn và không ghi lên Firestore.
 
 ---
 
 ## 3. YÊU CẦU PHI CHỨC NĂNG
 
-- **Hiệu năng:** danh sách sân được lưu đệm 30 phút để giảm lượt đọc Firestore (gói miễn phí có hạn mức đọc mỗi ngày).
+- **Hiệu năng:** để đỡ tốn lượt đọc Firestore (gói miễn phí có hạn mức mỗi ngày): danh sách sân lưu đệm 30 phút, lịch bận lưu đệm 2 phút và màn đặt sân chỉ hỏi ngày đang xem, đánh giá chỉ hỏi sân đang xem.
 - **Bảo mật:** Firebase Authentication giữ mật khẩu; luật Firestore (`alobooking/firestore.rules`) phân quyền theo vai trò ở phía máy chủ, mặc định từ chối; khóa Gemini, khóa SePay và tài khoản nhận tiền nằm ngoài mã nguồn; bản web công khai không chứa khóa Gemini.
-- **Khả dụng:** giao diện tiếng Việt, dùng được từ màn hình điện thoại đến máy tính.
-- **Tương thích:** trình duyệt hiện đại, đã kiểm thử trên Chrome.
+- **Khả dụng:** giao diện tiếng Việt, dùng được từ màn hình điện thoại đến máy tính. Trên web, tải lại trang vẫn giữ đăng nhập cho tới khi đăng xuất.
+- **Tương thích:** trình duyệt hiện đại, đã kiểm thử trên Chrome. Bản Android (APK, build ngày 30/11/2026) đã chạy thử trên máy ảo Android 16: xem danh sách sân và màn đặt sân với dữ liệu thật; chưa thử đăng nhập, đặt và thanh toán trên Android.
 - **Kiểm thử:** `flutter test`, `dart analyze --fatal-infos` (không còn vấn đề nào), kiểm thử máy nhận webhook, và trên bộ mô phỏng Firebase: kiểm thử luật bảo mật cùng luồng đăng ký, đặt, duyệt, hủy. Tất cả chạy trên GitHub Actions (`.github/workflows/ci.yml`).
+- **Đánh giá trợ lý khi không có Gemini:** `test/data/chatbot_questions.json` gồm 49 câu dùng để chỉnh luật và 25 câu giữ riêng; một câu chỉ tính đúng khi mọi ý đều đúng. Ngày 30/11/2026: trước khi chỉnh đúng 39/49 và 18/25, sau khi chỉnh theo bộ thứ nhất đúng 49/49 và 19/25. Bộ câu do người phát triển tự viết, chưa phải câu của người dùng thật.
 - **Kiểm thử tích hợp AI:** `test/integration/gemini_live_test.dart` gọi Gemini thật, tự bỏ qua khi không có khóa. Ngày 28/11/2026: ba model ưu tiên trả lời HTTP 200, model dự phòng cuối `gemini-flash-latest` quá 40 giây không trả lời.
 
 ---
@@ -138,16 +141,17 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 
 ## 5. HẠN CHẾ ĐÃ BIẾT
 
-- Luật chưa chặn được việc một người đã đăng nhập đặt giữ chỗ rồi không trả tiền, hoặc gửi thông báo rác.
-- Chưa kiểm tra trùng giờ ở máy chủ: hai người đặt gần như cùng lúc vẫn có thể cùng thành công.
-- Phiên đăng nhập chỉ giữ trong bộ nhớ, tải lại trang phải đăng nhập lại.
+- Một người vẫn có thể giữ nhiều chỗ liên tục (mỗi chỗ tự hết hạn sau 15 phút) vì chưa giới hạn số đơn đang chờ của một tài khoản.
+- Đơn tạo trước khi có khóa giữ giờ không có khóa và không tự hết hạn.
+- Trợ lý trên bản web công khai trả lời bằng phương án dự phòng (không có khóa Gemini). Máy nhận đã có cổng gọi Gemini nhưng chưa bật.
 - Lịch trống và khách quen vẫn đối chiếu sân theo tên.
-- Số đơn thật còn ít nên mô hình dự báo chưa chứng minh được hiệu quả trên dữ liệu thật.
+- Bản Android chưa có bản đồ, chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
+- Số đơn thật còn ít nên mô hình dự báo chưa chứng minh được hiệu quả trên dữ liệu thật. Kết quả trên dữ liệu mô phỏng chỉ cho thấy mô hình tìm lại được các quy luật đã gài.
 - Chưa có cổng thanh toán; việc đối soát tự động dựa vào webhook của SePay.
 
 ## 6. CHƯA THỰC HIỆN (hướng phát triển)
 
-- Ứng dụng Android, iOS (mã Flutter có thể đóng gói nhưng chưa kiểm thử).
+- Hoàn thiện bản Android (bản đồ, nhớ đăng nhập, chọn ảnh, vị trí) và thử đủ luồng đặt sân; bản iOS chưa build.
 - Gợi ý sân và khung giờ cá nhân hóa theo lịch sử người dùng.
 - Dự báo theo khung giờ và loại sân; so sánh thêm các thuật toán dự báo khác.
 - Cập nhật thông tin cá nhân, thanh toán tại sân, đặt cố định theo tháng.

@@ -6,7 +6,7 @@ stateDiagram-v2
   HoanThanh : Hoàn thành
   DaHuy : Đã hủy
   ChoXacNhan --> DaXacNhan : Tiền về (SePay) hoặc chủ sân xác nhận
-  ChoXacNhan --> DaHuy : Chủ sân hủy
+  ChoXacNhan --> DaHuy : Chủ sân hủy, hoặc quá 15 phút giữ chỗ chưa trả tiền
   DaXacNhan --> HoanThanh : Chủ sân đánh dấu đã chơi xong
     HoanThanh --> [*]
   DaHuy --> [*]
