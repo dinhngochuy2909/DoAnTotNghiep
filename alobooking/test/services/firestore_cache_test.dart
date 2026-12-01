@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:alobooking/data/venue_photos.dart';
 import 'package:alobooking/services/auth_service.dart';
 import 'package:alobooking/models/venue.dart';
 import 'package:alobooking/services/firestore_service.dart';
@@ -106,6 +107,19 @@ void main() {
         final b = await FirestoreService.getVenues();
         expect(b.map((v) => v.id), [1, 2, 3, 4, 5]);
         expect(s.venueListRequests, 3, reason: 'dùng bản nhớ, không đọc thêm lượt nào');
+      });
+    });
+
+    test('tải danh sách từ máy chủ hay từ bản nhớ đều chia ảnh mặc định theo thứ tự sân trong môn', () async {
+      addTearDown(() => VenuePhotos.rememberOrder([]));
+      final s = _FakeServer(venues: 0)..docs.addAll([_FakeServer._doc(3), _FakeServer._doc(19), _FakeServer._doc(500)]);
+      await _with(s, () async {
+        for (var turn = 0; turn < 2; turn++) {
+          VenuePhotos.rememberOrder([]);
+          final venues = await FirestoreService.getVenues();
+          expect([for (final v in venues) v.displayImage], VenuePhotos.bundled['badminton']!.take(3), reason: 'lần $turn');
+        }
+        expect(s.venueListRequests, 2, reason: 'lần hai lấy từ bản nhớ');
       });
     });
 

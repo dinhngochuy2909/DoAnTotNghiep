@@ -156,14 +156,16 @@ void main() {
   });
 
   group('Nhãn "Ảnh minh họa"', () {
-    testWidgets('Sân chưa có ảnh riêng dùng ảnh trong kho nên có nhãn', (tester) async {
-      await _pump(tester, _v(type: 'tennis', image: ''));
+    testWidgets('Môn chưa có bộ ảnh riêng thì dùng ảnh trong kho nên có nhãn', (tester) async {
+      await _pump(tester, _v(type: 'volleyball', image: ''));
       expect(find.text('Ảnh minh họa'), findsOneWidget);
     });
 
-    testWidgets('Sân cầu lông chưa có ảnh riêng dùng ảnh đóng gói trong ứng dụng, không gắn nhãn', (tester) async {
-      await _pump(tester, _v(image: ''));
-      expect(find.text('Ảnh minh họa'), findsNothing);
+    testWidgets('Sân của năm môn chưa có ảnh riêng dùng ảnh đóng gói trong ứng dụng, không gắn nhãn', (tester) async {
+      for (final type in ['badminton', 'pickleball', 'tennis', 'basketball', 'football']) {
+        await _pump(tester, _v(type: type, image: ''));
+        expect(find.text('Ảnh minh họa'), findsNothing, reason: type);
+      }
     });
 
     testWidgets('Sân có ảnh riêng của chủ sân thì không có nhãn', (tester) async {

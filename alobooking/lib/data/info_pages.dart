@@ -74,8 +74,8 @@ class InfoPages {
         'Sân minh họa (Demo): chỉ để trình diễn ứng dụng, không phải cơ sở có thật nên không nhận đặt hay thanh toán.',
       ]),
       InfoSection('Về hình ảnh', paragraphs: [
-        'Sân chưa có ảnh thật được hiển thị bằng ảnh minh họa từ Pexels và Unsplash, luôn kèm nhãn "Ảnh minh họa". '
-            'Khi chủ sân đăng ảnh thật, nhãn này sẽ biến mất.',
+        'Sân chưa được chủ sân đăng ảnh thì hiển thị ảnh minh họa theo môn thể thao, không phải ảnh chụp sân đó. '
+            'Khi chủ sân đăng ảnh thật, ảnh thật được dùng thay.',
       ]),
     ],
   );
@@ -123,7 +123,7 @@ class InfoPages {
       FaqItem('Giờ vàng là gì?',
           'Là ca 16:00 – 22:00 với mức giá cao hơn một chút so với giờ thường. Màn đặt sân ghi riêng giá giờ vàng và giá giờ thường.'),
       FaqItem('Ảnh sân có phải ảnh thật không?',
-          'Ảnh có nhãn "Ảnh minh họa" lấy từ Pexels và Unsplash, không phải ảnh thật của sân. Ảnh do chủ sân đăng thì không có nhãn này.'),
+          'Chỉ ảnh do chủ sân đăng mới là ảnh của sân đó. Sân chưa có ảnh thì hiển thị ảnh minh họa theo môn thể thao.'),
       FaqItem('Giá và giờ mở cửa của sân lấy từ dữ liệu mở có chính xác không?',
           'Đó chỉ là mức tham khảo từ OpenStreetMap hoặc Overture Maps, chưa được cơ sở xác nhận. Hãy liên hệ sân trước khi đến.'),
       FaqItem('Trợ lý AI có luôn đúng không?',
@@ -147,7 +147,7 @@ class InfoPages {
       ]),
       InfoSection('Quản lý sân của bạn', bullets: [
         'Xem lịch đặt và doanh thu của sân mình trong mục "Quản Lý Sân" và "Doanh Thu".',
-        'Thay ảnh minh họa bằng ảnh thật của sân; khi đó nhãn "Ảnh minh họa" biến mất.',
+        'Đăng ảnh thật của sân để thay ảnh minh họa mặc định.',
         'Nhập giá dạng "100k - 200k/h" để sân nhận đặt online. Nếu để "Liên hệ" thì khách chưa đặt online được.',
         'Khách không tự hủy được đơn. Chủ sân chỉ hủy được đơn còn chờ xác nhận (ví dụ khách không thanh toán); việc hoàn tiền (nếu có) theo chính sách của sân.',
       ]),
@@ -182,7 +182,7 @@ class InfoPages {
       ]),
       InfoSection('Dữ liệu và hình ảnh của bên thứ ba', paragraphs: [
         'Một phần dữ liệu vị trí sân: © OpenStreetMap contributors (giấy phép ODbL), © Overture Maps Foundation (giấy phép CDLA-Permissive-2.0). '
-            'Ảnh minh họa một số môn: Pexels, Unsplash.',
+            'Một số ảnh minh họa: Pexels, Unsplash.',
       ]),
       InfoSection('Thay đổi điều khoản', paragraphs: [
         'Điều khoản có thể được cập nhật khi ứng dụng thay đổi. Ngày cập nhật gần nhất ghi ở đầu trang.',
@@ -216,7 +216,7 @@ class InfoPages {
       InfoSection('Dịch vụ của bên thứ ba', bullets: [
         'Trợ lý AI: câu hỏi của bạn cùng dữ liệu sân liên quan được gửi tới Google Gemini để tạo câu trả lời.',
         'Bản đồ dùng ảnh nền OpenStreetMap, tải từ máy chủ của OpenStreetMap. Nếu bạn dùng chức năng định vị trên bản đồ, trình duyệt sẽ hỏi quyền vị trí và bạn có thể từ chối.',
-        'Ảnh minh họa được tải từ Pexels và Unsplash.',
+        'Một số ảnh minh họa (ví dụ ở mục Khám phá) được tải từ Pexels và Unsplash.',
       ]),
       InfoSection('Quyền của bạn', paragraphs: [
         'Bạn có thể yêu cầu ban quản lý cho xem, sửa hoặc xóa dữ liệu tài khoản của mình qua mục "Liên hệ & Hỗ trợ" ở cuối trang.',

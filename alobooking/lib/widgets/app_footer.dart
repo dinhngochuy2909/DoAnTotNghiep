@@ -679,7 +679,7 @@ class AppFooter extends StatelessWidget {
       '©  AloBooking. Bảo lưu mọi quyền. '
       'Được phát triển bởi Đinh Ngọc Huy. '
       'Một phần dữ liệu vị trí sân: © OpenStreetMap contributors, © Overture Maps Foundation. '
-      'Ảnh minh họa một số môn: Pexels, Unsplash.',
+      'Một số ảnh minh họa: Pexels, Unsplash.',
       style: TextStyle(
         color: Colors.white.withValues(alpha: 0.45),
         fontSize: 11,

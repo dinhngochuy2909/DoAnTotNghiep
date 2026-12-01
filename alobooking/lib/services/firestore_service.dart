@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import '../models/booking_item.dart';
 import '../models/review_item.dart';
+import '../data/venue_photos.dart';
 import '../models/venue.dart';
 import '../models/customer.dart';
 import '../models/payment.dart';
@@ -115,6 +116,13 @@ class FirestoreService {
   /// [forceRefresh]: bỏ qua bản nhớ, đọc lại từ máy chủ (nút "Thử lại", "Làm mới").
   /// Tải lỗi mà đang có bản nhớ (kể cả đã cũ) thì dùng bản đó thay vì trả về danh sách rỗng hoặc dở dang.
   static Future<List<Venue>> getVenues({bool forceRefresh = false}) async {
+    final venues = await _cachedOrFetchedVenues(forceRefresh);
+    // Ảnh mặc định chia theo thứ tự sân trong môn nên phải ghi thứ tự trước khi danh sách được vẽ
+    if (venues.isNotEmpty) VenuePhotos.rememberOrder([for (final v in venues) (v.type, v.id)]);
+    return venues;
+  }
+
+  static Future<List<Venue>> _cachedOrFetchedVenues(bool forceRefresh) async {
     final cached = VenueCache.read();
     if (!forceRefresh && cached != null && VenueCache.isFresh(cached.savedAt)) return cached.venues;
 

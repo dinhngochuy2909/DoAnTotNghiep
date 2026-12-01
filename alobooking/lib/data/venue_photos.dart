@@ -216,17 +216,72 @@ class VenuePhotos {
       'assets/venues/football/10.jpg',
       'assets/venues/football/11.jpg',
     ],
+    'pickleball': [
+      'assets/venues/pickleball/01.jpg',
+      'assets/venues/pickleball/02.jpg',
+      'assets/venues/pickleball/03.jpg',
+      'assets/venues/pickleball/04.jpg',
+      'assets/venues/pickleball/05.jpg',
+      'assets/venues/pickleball/06.jpg',
+      'assets/venues/pickleball/07.jpg',
+      'assets/venues/pickleball/08.jpg',
+      'assets/venues/pickleball/09.jpg',
+      'assets/venues/pickleball/10.jpg',
+    ],
+    'tennis': [
+      'assets/venues/tennis/01.jpg',
+      'assets/venues/tennis/02.jpg',
+      'assets/venues/tennis/03.jpg',
+      'assets/venues/tennis/04.jpg',
+      'assets/venues/tennis/05.jpg',
+      'assets/venues/tennis/06.jpg',
+      'assets/venues/tennis/07.jpg',
+      'assets/venues/tennis/08.jpg',
+      'assets/venues/tennis/09.jpg',
+      'assets/venues/tennis/10.jpg',
+      'assets/venues/tennis/11.jpg',
+      'assets/venues/tennis/12.jpg',
+    ],
+    'basketball': [
+      'assets/venues/basketball/01.jpg',
+      'assets/venues/basketball/02.jpg',
+      'assets/venues/basketball/03.jpg',
+      'assets/venues/basketball/04.jpg',
+      'assets/venues/basketball/05.jpg',
+      'assets/venues/basketball/06.jpg',
+      'assets/venues/basketball/07.jpg',
+      'assets/venues/basketball/08.jpg',
+      'assets/venues/basketball/09.jpg',
+      'assets/venues/basketball/10.jpg',
+    ],
   };
 
   /// Đường dẫn ảnh đóng gói trong ứng dụng (không phải địa chỉ mạng).
   static bool isBundled(String url) => url.startsWith('assets/venues/');
 
-  /// Ảnh mặc định ổn định của một sân (theo id), dùng khi sân chưa có ảnh.
+  /// Thứ tự của mỗi sân (môn, mã) trong nhóm cùng môn, xếp theo mã tăng dần.
+  static final Map<(String, int), int> _order = {};
+
+  /// Ghi lại thứ tự các sân mỗi khi tải danh sách. Ảnh đóng gói chia theo thứ tự này vì mã sân thật chỗ thưa chỗ liền
+  /// nhau, công thức tính từ mã nào cũng làm các thẻ đứng cạnh nhau trùng ảnh.
+  static void rememberOrder(Iterable<(String, int)> venues) {
+    final ids = <String, List<int>>{};
+    for (final (type, id) in venues) {
+      (ids[type] ??= []).add(id);
+    }
+    _order.clear();
+    ids.forEach((type, list) {
+      list.sort();
+      for (var i = 0; i < list.length; i++) {
+        _order[(type, list[i])] = i;
+      }
+    });
+  }
+
+  /// Ảnh mặc định ổn định của một sân, dùng khi sân chưa có ảnh. Sân chưa có trong danh sách đã ghi thì tính theo mã.
   static String forVenue(String type, int id) {
     final own = bundled[type];
-    // Mã các cụm cùng môn cách nhau vài số nên lấy thẳng id sẽ lặp theo chu kỳ trên danh sách; chia 3/7 trước
-    // để các thẻ nằm gần nhau ra ảnh khác nhau.
-    return own == null ? pick(type, id) : own[(id * 3 ~/ 7) % own.length];
+    return own == null ? pick(type, id) : own[(_order[(type, id)] ?? id) % own.length];
   }
 
   /// Ảnh này có nằm trong kho ảnh minh họa (Pexels/Unsplash) không, tức không phải ảnh thật do chủ sân đăng.

@@ -45,10 +45,15 @@ void main() {
       }
     });
 
-    test('forVenue ổn định theo id và các sân liền nhau có ảnh khác nhau', () {
+    test('chưa ghi thứ tự thì forVenue tính theo mã: ổn định, hai mã liền nhau có ảnh khác nhau', () {
       expect(VenuePhotos.forVenue('tennis', 5), VenuePhotos.forVenue('tennis', 5));
-      final firstEight = {for (var id = 0; id < 8; id++) VenuePhotos.forVenue('tennis', id)};
-      expect(firstEight.length, 8);
+      for (final sport in VenuePhotos.bundled.keys) {
+        for (final start in [0, 10000]) {
+          for (var id = start; id < start + 400; id++) {
+            expect(VenuePhotos.forVenue(sport, id), isNot(VenuePhotos.forVenue(sport, id + 1)), reason: '$sport: mã $id');
+          }
+        }
+      }
     });
 
     test('gallery: ảnh chính đứng đầu, đủ số ảnh, cùng môn và không lặp', () {
@@ -75,10 +80,10 @@ void main() {
   });
 
   group('Venue.displayImage', () {
-    test('sân chưa có ảnh dùng ảnh minh họa đúng môn; sân có ảnh thật giữ ảnh thật', () {
-      final none = _venue(type: 'pickleball', id: 12);
-      expect(none.displayImage, VenuePhotos.forVenue('pickleball', 12));
-      expect(VenuePhotos.forSport('pickleball').contains(none.displayImage), isTrue);
+    test('môn chưa có bộ ảnh riêng thì dùng ảnh kho có nhãn; sân có ảnh thật giữ ảnh thật', () {
+      final none = _venue(type: 'volleyball', id: 12);
+      expect(none.displayImage, VenuePhotos.forVenue('volleyball', 12));
+      expect(VenuePhotos.isStock(none.displayImage), isTrue);
       expect(none.hasStockImage, isTrue);
 
       final own = _venue(image: 'https://example.com/san-cua-toi.jpg');
@@ -87,12 +92,17 @@ void main() {
     });
   });
 
-  group('Bộ ảnh sân cầu lông đóng gói', () {
-    test('tệp ảnh nào khai trong mã cũng có thật và không trùng', () {
-      final list = VenuePhotos.bundled['badminton']!;
-      expect(list.toSet().length, list.length);
-      for (final path in list) {
-        expect(File(path).existsSync(), isTrue, reason: path);
+  group('Bộ ảnh sân đóng gói', () {
+    test('cả năm môn đều có bộ ảnh; tệp nào khai trong mã cũng có thật, đúng thư mục môn và không trùng', () {
+      expect(VenuePhotos.bundled.keys.toSet(), {'badminton', 'football', 'pickleball', 'tennis', 'basketball'});
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      for (final entry in VenuePhotos.bundled.entries) {
+        expect(entry.value.toSet().length, entry.value.length, reason: entry.key);
+        expect(pubspec, contains('- assets/venues/${entry.key}/'));
+        for (final path in entry.value) {
+          expect(path, startsWith('assets/venues/${entry.key}/'));
+          expect(File(path).existsSync(), isTrue, reason: path);
+        }
       }
     });
 
@@ -105,34 +115,42 @@ void main() {
       expect(VenuePhotos.gallery('badminton', VenuePhotos.forVenue('badminton', 3), 3, count: 6).every(VenuePhotos.isBundled), isTrue);
     });
 
-    test('các cụm cùng môn đứng gần nhau trong danh sách không trùng ảnh', () {
+    test('đã ghi thứ tự thì các sân cùng môn đứng gần nhau không trùng ảnh, dù mã thưa hay liền nhau', () {
+      addTearDown(() => VenuePhotos.rememberOrder([]));
       for (final sport in VenuePhotos.bundled.keys) {
-        final ids = [for (final v in sampleVenues) if (v.type == sport) v.id]..sort();
+        final count = VenuePhotos.bundled[sport]!.length;
+        // giống dữ liệu thật: đoạn đầu mã thưa (dữ liệu mẫu), đoạn sau mã liền nhau (dữ liệu nhập thêm)
+        final ids = [for (final v in sampleVenues) if (v.type == sport) v.id, for (var i = 1000; i < 1100; i++) i]..sort();
+        VenuePhotos.rememberOrder([for (final id in ids.reversed) (sport, id)]);
         final photos = [for (final id in ids) VenuePhotos.forVenue(sport, id)];
-        for (var i = 0; i < photos.length; i++) {
-          // hai cột kế bên và thẻ ngay dưới trong lưới ba cột
-          final next = photos.skip(i + 1).take(3);
-          expect(next, isNot(contains(photos[i])), reason: '$sport: cụm ${ids[i]} trùng ảnh với một cụm ngay sau nó');
+        for (var start = 0; start + count <= photos.length; start++) {
+          expect(photos.sublist(start, start + count).toSet(), hasLength(count), reason: '$sport: từ sân thứ $start');
         }
-        expect(photos.toSet(), hasLength(VenuePhotos.bundled[sport]!.length), reason: '$sport: ảnh nào cũng được dùng');
       }
     });
 
-    test('tệp ảnh bóng đá cũng có thật; cụm bóng đá đang lưu ảnh kho thì dùng bộ này', () {
-      for (final path in VenuePhotos.bundled['football']!) {
-        expect(File(path).existsSync(), isTrue, reason: path);
-      }
-      final v = _venue(image: VenuePhotos.forSport('football').first);
-      expect(VenuePhotos.bundled['football'], contains(v.displayImage));
-      expect(v.hasStockImage, isFalse);
+    test('mỗi môn đánh thứ tự riêng', () {
+      addTearDown(() => VenuePhotos.rememberOrder([]));
+      VenuePhotos.rememberOrder([('tennis', 40), ('badminton', 7), ('tennis', 9), ('badminton', 300)]);
+      expect(VenuePhotos.forVenue('tennis', 9), VenuePhotos.bundled['tennis']![0]);
+      expect(VenuePhotos.forVenue('tennis', 40), VenuePhotos.bundled['tennis']![1]);
+      expect(VenuePhotos.forVenue('badminton', 300), VenuePhotos.bundled['badminton']![1]);
     });
 
-    test('ảnh do chủ sân đăng được giữ; môn khác vẫn dùng ảnh minh họa có nhãn', () {
-      expect(_venue(type: 'badminton', image: 'https://example.com/san-cua-toi.jpg').displayImage, 'https://example.com/san-cua-toi.jpg');
-      expect(_venue(type: 'badminton', image: 'data:image/png;base64,AAAA').displayImage, 'data:image/png;base64,AAAA');
-      final tennis = _venue(type: 'tennis', image: VenuePhotos.forSport('tennis').first);
-      expect(tennis.displayImage, tennis.image);
-      expect(tennis.hasStockImage, isTrue);
+    test('cụm của năm môn đang lưu ảnh kho hoặc chưa có ảnh đều dùng bộ ảnh đóng gói', () {
+      for (final sport in VenuePhotos.bundled.keys) {
+        for (final image in ['', VenuePhotos.forSport(sport).first]) {
+          final v = _venue(type: sport, id: 3, image: image);
+          expect(VenuePhotos.bundled[sport], contains(v.displayImage), reason: '$sport $image');
+          expect(v.hasStockImage, isFalse, reason: sport);
+        }
+      }
+    });
+
+    test('ảnh do chủ sân đăng được giữ nguyên', () {
+      for (final image in ['https://example.com/san-cua-toi.jpg', 'data:image/png;base64,AAAA']) {
+        expect(_venue(type: 'tennis', image: image).displayImage, image);
+      }
     });
   });
 
@@ -142,7 +160,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(home: VenueDetailScreen(venue: _venue(type: 'tennis'))));
+      await tester.pumpWidget(MaterialApp(home: VenueDetailScreen(venue: _venue(type: 'volleyball'))));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('stock-image-badge')), findsOneWidget);
 
