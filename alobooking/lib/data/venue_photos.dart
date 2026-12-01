@@ -199,9 +199,7 @@ class VenuePhotos {
       'assets/venues/badminton/11.jpg',
       'assets/venues/badminton/12.jpg',
       'assets/venues/badminton/01.jpg',
-      'assets/venues/badminton/14.jpg',
       'assets/venues/badminton/15.jpg',
-      'assets/venues/badminton/16.jpg',
     ],
     'football': [
       'assets/venues/football/01.jpg',
