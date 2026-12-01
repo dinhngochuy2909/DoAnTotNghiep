@@ -186,7 +186,7 @@ class VenuePhotos {
   /// nó thay cho ảnh kho Pexels/Unsplash. Đây không phải ảnh chụp riêng của từng cụm sân.
   static const Map<String, List<String>> bundled = {
     'badminton': [
-      'assets/venues/badminton/01.jpg',
+      'assets/venues/badminton/13.jpg',
       'assets/venues/badminton/02.jpg',
       'assets/venues/badminton/03.jpg',
       'assets/venues/badminton/04.jpg',
@@ -198,7 +198,7 @@ class VenuePhotos {
       'assets/venues/badminton/10.jpg',
       'assets/venues/badminton/11.jpg',
       'assets/venues/badminton/12.jpg',
-      'assets/venues/badminton/13.jpg',
+      'assets/venues/badminton/01.jpg',
       'assets/venues/badminton/14.jpg',
       'assets/venues/badminton/15.jpg',
       'assets/venues/badminton/16.jpg',
