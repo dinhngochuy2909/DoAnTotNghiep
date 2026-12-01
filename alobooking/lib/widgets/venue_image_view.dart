@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../data/venue_photos.dart';
 import '../services/log.dart';
 
 class VenueImageView extends StatelessWidget {
@@ -32,6 +33,11 @@ class VenueImageView extends StatelessWidget {
     final trimmed = imageUrl.trim();
     if (trimmed.isEmpty) {
       return fallback;
+    }
+
+    // Ảnh đóng gói trong ứng dụng
+    if (VenuePhotos.isBundled(trimmed)) {
+      return Image.asset(trimmed, fit: fit, width: width, height: height, errorBuilder: (_, _, _) => fallback);
     }
 
     // Xử lý ảnh dạng Data URL / Base64 tải trực tiếp từ máy tính

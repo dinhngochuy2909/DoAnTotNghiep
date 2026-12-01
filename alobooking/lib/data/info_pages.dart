@@ -49,7 +49,7 @@ class InfoPages {
   InfoPages._();
 
   /// Ngày cập nhật nội dung các trang điều khoản/chính sách.
-  static const updated = 'Cập nhật lần cuối: 30/11/2026';
+  static const updated = 'Cập nhật lần cuối: 01/12/2026';
 
   static const about = InfoPage(
     id: InfoPageId.about,
@@ -182,7 +182,7 @@ class InfoPages {
       ]),
       InfoSection('Dữ liệu và hình ảnh của bên thứ ba', paragraphs: [
         'Một phần dữ liệu vị trí sân: © OpenStreetMap contributors (giấy phép ODbL), © Overture Maps Foundation (giấy phép CDLA-Permissive-2.0). '
-            'Ảnh minh họa các môn thể thao: Pexels, Unsplash.',
+            'Ảnh minh họa một số môn: Pexels, Unsplash.',
       ]),
       InfoSection('Thay đổi điều khoản', paragraphs: [
         'Điều khoản có thể được cập nhật khi ứng dụng thay đổi. Ngày cập nhật gần nhất ghi ở đầu trang.',

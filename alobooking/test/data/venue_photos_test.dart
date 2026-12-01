@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alobooking/data/venue_photos.dart';
+import 'package:alobooking/data/venues_data.dart';
 import 'package:alobooking/models/venue.dart';
 import 'package:alobooking/screens/venue_detail_screen.dart';
 
@@ -84,13 +87,62 @@ void main() {
     });
   });
 
+  group('Bộ ảnh sân cầu lông đóng gói', () {
+    test('tệp ảnh nào khai trong mã cũng có thật và không trùng', () {
+      final list = VenuePhotos.bundled['badminton']!;
+      expect(list.toSet().length, list.length);
+      for (final path in list) {
+        expect(File(path).existsSync(), isTrue, reason: path);
+      }
+    });
+
+    test('cụm cầu lông chưa có ảnh riêng dùng bộ này, kể cả khi đang lưu ảnh kho; không gắn nhãn ảnh minh họa', () {
+      for (final image in ['', VenuePhotos.forSport('badminton').first]) {
+        final v = _venue(type: 'badminton', id: 3, image: image);
+        expect(VenuePhotos.bundled['badminton'], contains(v.displayImage), reason: image);
+        expect(v.hasStockImage, isFalse);
+      }
+      expect(VenuePhotos.gallery('badminton', VenuePhotos.forVenue('badminton', 3), 3, count: 6).every(VenuePhotos.isBundled), isTrue);
+    });
+
+    test('các cụm cùng môn đứng gần nhau trong danh sách không trùng ảnh', () {
+      for (final sport in VenuePhotos.bundled.keys) {
+        final ids = [for (final v in sampleVenues) if (v.type == sport) v.id]..sort();
+        final photos = [for (final id in ids) VenuePhotos.forVenue(sport, id)];
+        for (var i = 0; i < photos.length; i++) {
+          // hai cột kế bên và thẻ ngay dưới trong lưới ba cột
+          final next = photos.skip(i + 1).take(3);
+          expect(next, isNot(contains(photos[i])), reason: '$sport: cụm ${ids[i]} trùng ảnh với một cụm ngay sau nó');
+        }
+        expect(photos.toSet(), hasLength(VenuePhotos.bundled[sport]!.length), reason: '$sport: ảnh nào cũng được dùng');
+      }
+    });
+
+    test('tệp ảnh bóng đá cũng có thật; cụm bóng đá đang lưu ảnh kho thì dùng bộ này', () {
+      for (final path in VenuePhotos.bundled['football']!) {
+        expect(File(path).existsSync(), isTrue, reason: path);
+      }
+      final v = _venue(image: VenuePhotos.forSport('football').first);
+      expect(VenuePhotos.bundled['football'], contains(v.displayImage));
+      expect(v.hasStockImage, isFalse);
+    });
+
+    test('ảnh do chủ sân đăng được giữ; môn khác vẫn dùng ảnh minh họa có nhãn', () {
+      expect(_venue(type: 'badminton', image: 'https://example.com/san-cua-toi.jpg').displayImage, 'https://example.com/san-cua-toi.jpg');
+      expect(_venue(type: 'badminton', image: 'data:image/png;base64,AAAA').displayImage, 'data:image/png;base64,AAAA');
+      final tennis = _venue(type: 'tennis', image: VenuePhotos.forSport('tennis').first);
+      expect(tennis.displayImage, tennis.image);
+      expect(tennis.hasStockImage, isTrue);
+    });
+  });
+
   group('Trang chi tiết sân', () {
     testWidgets('sân dùng ảnh minh họa có nhãn "Ảnh minh họa"; sân có ảnh thật thì không', (tester) async {
       tester.view.physicalSize = const Size(430, 932);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(home: VenueDetailScreen(venue: _venue())));
+      await tester.pumpWidget(MaterialApp(home: VenueDetailScreen(venue: _venue(type: 'tennis'))));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('stock-image-badge')), findsOneWidget);
 

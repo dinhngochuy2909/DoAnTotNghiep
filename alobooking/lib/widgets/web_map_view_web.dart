@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
+import '../data/venue_photos.dart';
 import '../models/venue.dart';
 import '../services/log.dart';
 import '../services/platform/local_store.dart';
@@ -25,8 +26,10 @@ Map<String, dynamic> _mapJson(Venue v) => {
       'rating': v.rating,
       'lat': v.lat,
       'lng': v.lng,
-      // ảnh dạng base64 không đưa sang bản đồ; thẻ sân sẽ dùng ảnh minh họa theo môn
-      'image': v.displayImage.startsWith('http') ? v.displayImage : '',
+      // ảnh đóng gói được web phục vụ dưới thư mục assets/; ảnh dạng base64 không đưa sang bản đồ
+      'image': v.displayImage.startsWith('http')
+          ? v.displayImage
+          : (VenuePhotos.isBundled(v.displayImage) ? 'assets/${v.displayImage}' : ''),
     };
 
 class VenueMapViewWidget extends StatefulWidget {

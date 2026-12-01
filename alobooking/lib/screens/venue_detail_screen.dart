@@ -468,10 +468,9 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              v.logo,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Center(
+                            child: VenueImageView(
+                              imageUrl: v.displayLogo,
+                              errorWidget: const Center(
                                 child: Icon(Icons.sports_tennis, color: Color(0xFFD97706), size: 30),
                               ),
                             ),

@@ -256,7 +256,8 @@
     }
     function safeUrl(u) {
       u = String(u || '');
-      return /^https?:\/\//i.test(u) ? u : '';
+      // địa chỉ mạng, hoặc ảnh sân đóng gói cùng ứng dụng
+      return /^https?:\/\//i.test(u) || /^assets\/assets\/venues\/[\w\/-]+\.jpg$/.test(u) ? u : '';
     }
     function hasCoords(v) {
       return isFinite(Number(v.lat)) && isFinite(Number(v.lng)) && Number(v.lat) !== 0 && Number(v.lng) !== 0;

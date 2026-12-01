@@ -120,7 +120,14 @@ class Venue {
   bool get isDemo => source == 'demo';
 
   /// Ảnh để hiển thị: sân chưa có ảnh thì dùng một ảnh minh họa đúng môn (ổn định theo id).
-  String get displayImage => image.trim().isNotEmpty ? image : VenuePhotos.forVenue(type, id);
+  /// Chưa có ảnh thì lấy ảnh mặc định theo môn; môn có bộ ảnh đóng gói thì bộ đó thay luôn ảnh kho đã lưu.
+  String get displayImage {
+    final stockToReplace = VenuePhotos.bundled.containsKey(type) && VenuePhotos.isStock(image);
+    return image.trim().isEmpty || stockToReplace ? VenuePhotos.forVenue(type, id) : image;
+  }
+
+  /// Logo hiển thị: logo là ảnh kho của môn đã có bộ ảnh đóng gói thì dùng ảnh sân thay.
+  String get displayLogo => VenuePhotos.bundled.containsKey(type) && VenuePhotos.isStock(logo) ? displayImage : logo;
 
   /// Ảnh đang hiển thị là ảnh minh họa (kho Pexels/Unsplash), không phải ảnh thật do chủ sân đăng.
   bool get hasStockImage => VenuePhotos.isStock(displayImage);

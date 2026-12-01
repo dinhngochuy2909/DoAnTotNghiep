@@ -157,8 +157,13 @@ void main() {
 
   group('Nhãn "Ảnh minh họa"', () {
     testWidgets('Sân chưa có ảnh riêng dùng ảnh trong kho nên có nhãn', (tester) async {
-      await _pump(tester, _v(image: ''));
+      await _pump(tester, _v(type: 'tennis', image: ''));
       expect(find.text('Ảnh minh họa'), findsOneWidget);
+    });
+
+    testWidgets('Sân cầu lông chưa có ảnh riêng dùng ảnh đóng gói trong ứng dụng, không gắn nhãn', (tester) async {
+      await _pump(tester, _v(image: ''));
+      expect(find.text('Ảnh minh họa'), findsNothing);
     });
 
     testWidgets('Sân có ảnh riêng của chủ sân thì không có nhãn', (tester) async {

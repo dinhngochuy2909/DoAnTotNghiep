@@ -67,6 +67,8 @@ flutter:
   # Dữ liệu mô phỏng để minh họa mô hình dự đoán số đơn (không phải đơn thật)
   assets:
     - assets/demo/simulated_bookings.json
+    - assets/venues/badminton/
+    - assets/venues/football/
 
   # Phông chữ Be Vietnam Pro (giấy phép SIL OFL, kèm assets/fonts/BeVietnamPro-OFL.txt): thiết kế cho tiếng Việt,
   # đóng gói sẵn để chữ giống nhau trên mọi máy và không phải tải từ mạng.

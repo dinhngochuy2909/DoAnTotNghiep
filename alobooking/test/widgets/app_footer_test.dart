@@ -54,7 +54,7 @@ void main() {
         'Kiểm tra trùng giờ trước khi ghi nhận đơn',
         'Sân chưa niêm yết giá không nhận đặt online',
         'Sân Demo luôn có nhãn, không nhận đặt hay thanh toán',
-        'Ảnh minh họa và dữ liệu mở luôn ghi rõ nguồn',
+        'Ảnh kho và dữ liệu mở luôn ghi rõ nguồn',
         'Không nhận tiền mặt.',
         'Chuyển khoản VietQR',
       ]) {

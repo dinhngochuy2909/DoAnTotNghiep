@@ -553,7 +553,7 @@ class AppFooter extends StatelessWidget {
       'Kiểm tra trùng giờ trước khi ghi nhận đơn',
       'Sân chưa niêm yết giá không nhận đặt online',
       'Sân Demo luôn có nhãn, không nhận đặt hay thanh toán',
-      'Ảnh minh họa và dữ liệu mở luôn ghi rõ nguồn',
+      'Ảnh kho và dữ liệu mở luôn ghi rõ nguồn',
     ];
     final commitments = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,7 +679,7 @@ class AppFooter extends StatelessWidget {
       '©  AloBooking. Bảo lưu mọi quyền. '
       'Được phát triển bởi Đinh Ngọc Huy. '
       'Một phần dữ liệu vị trí sân: © OpenStreetMap contributors, © Overture Maps Foundation. '
-      'Ảnh minh họa các môn thể thao: Pexels, Unsplash.',
+      'Ảnh minh họa một số môn: Pexels, Unsplash.',
       style: TextStyle(
         color: Colors.white.withValues(alpha: 0.45),
         fontSize: 11,

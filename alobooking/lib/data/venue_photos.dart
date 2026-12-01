@@ -182,8 +182,52 @@ class VenuePhotos {
     return list[rank % list.length];
   }
 
+  /// Ảnh sân đóng gói sẵn trong ứng dụng (do đồ án bổ sung). Môn nào có bộ này thì cụm sân chưa có ảnh riêng dùng
+  /// nó thay cho ảnh kho Pexels/Unsplash. Đây không phải ảnh chụp riêng của từng cụm sân.
+  static const Map<String, List<String>> bundled = {
+    'badminton': [
+      'assets/venues/badminton/01.jpg',
+      'assets/venues/badminton/02.jpg',
+      'assets/venues/badminton/03.jpg',
+      'assets/venues/badminton/04.jpg',
+      'assets/venues/badminton/05.jpg',
+      'assets/venues/badminton/06.jpg',
+      'assets/venues/badminton/07.jpg',
+      'assets/venues/badminton/08.jpg',
+      'assets/venues/badminton/09.jpg',
+      'assets/venues/badminton/10.jpg',
+      'assets/venues/badminton/11.jpg',
+      'assets/venues/badminton/12.jpg',
+      'assets/venues/badminton/13.jpg',
+      'assets/venues/badminton/14.jpg',
+      'assets/venues/badminton/15.jpg',
+      'assets/venues/badminton/16.jpg',
+    ],
+    'football': [
+      'assets/venues/football/01.jpg',
+      'assets/venues/football/02.jpg',
+      'assets/venues/football/03.jpg',
+      'assets/venues/football/04.jpg',
+      'assets/venues/football/05.jpg',
+      'assets/venues/football/06.jpg',
+      'assets/venues/football/07.jpg',
+      'assets/venues/football/08.jpg',
+      'assets/venues/football/09.jpg',
+      'assets/venues/football/10.jpg',
+      'assets/venues/football/11.jpg',
+    ],
+  };
+
+  /// Đường dẫn ảnh đóng gói trong ứng dụng (không phải địa chỉ mạng).
+  static bool isBundled(String url) => url.startsWith('assets/venues/');
+
   /// Ảnh mặc định ổn định của một sân (theo id), dùng khi sân chưa có ảnh.
-  static String forVenue(String type, int id) => pick(type, id);
+  static String forVenue(String type, int id) {
+    final own = bundled[type];
+    // Mã các cụm cùng môn cách nhau vài số nên lấy thẳng id sẽ lặp theo chu kỳ trên danh sách; chia 3/7 trước
+    // để các thẻ nằm gần nhau ra ảnh khác nhau.
+    return own == null ? pick(type, id) : own[(id * 3 ~/ 7) % own.length];
+  }
 
   /// Ảnh này có nằm trong kho ảnh minh họa (Pexels/Unsplash) không, tức không phải ảnh thật do chủ sân đăng.
   static bool isStock(String url) {
@@ -193,9 +237,10 @@ class VenuePhotos {
 
   /// Bộ ảnh cho tab "Hình ảnh" của một sân: ảnh chính trước, rồi các ảnh khác CÙNG MÔN (không lặp).
   static List<String> gallery(String type, String mainImage, int venueId, {int count = 4}) {
-    final list = forSport(type);
-    final out = <String>[];
     final main = mainImage.trim();
+    // Ảnh chính là ảnh đóng gói thì các ảnh còn lại cũng lấy từ bộ đó, không trộn với ảnh kho
+    final list = isBundled(main) ? bundled[type] ?? forSport(type) : forSport(type);
+    final out = <String>[];
     if (main.isNotEmpty) out.add(main);
     for (var k = 1; k <= list.length && out.length < count; k++) {
       final url = list[(venueId + k) % list.length];

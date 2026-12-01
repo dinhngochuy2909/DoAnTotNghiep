@@ -56,9 +56,9 @@ NewsPost _p(String id, String title, DateTime at,
 ReviewItem _r(String id, int venueId, DateTime at, {String comment = 'Sân sạch, đèn sáng', String user = 'Lan', int stars = 5}) =>
     ReviewItem(id: id, venueId: venueId, userId: 'u$id', userName: user, stars: stars, comment: comment, createdAt: at);
 
-List<Venue> _venues() => [
-      _v(1, 'Sân Alpha', approvedAt: _now.subtract(const Duration(days: 1))),
-      _v(2, 'Sân Beta'),
+List<Venue> _venues({String type = 'badminton'}) => [
+      _v(1, 'Sân Alpha', type: type, approvedAt: _now.subtract(const Duration(days: 1))),
+      _v(2, 'Sân Beta', type: type),
     ];
 
 NewsBundle _bundle({List<NewsPost>? posts, List<ReviewItem>? reviews, bool failed = false}) => (
@@ -157,7 +157,8 @@ void main() {
   });
 
   testWidgets('Ảnh kho thì ghi rõ "Ảnh minh họa"; ảnh riêng của tin thì không', (tester) async {
-    await _open(tester, loader: () async => _bundle(posts: [
+    // sân tennis: chưa có bộ ảnh đóng gói nên vẫn dùng ảnh kho
+    await _open(tester, venues: _venues(type: 'tennis'), loader: () async => _bundle(posts: [
           _p('ghim', 'Khai trương cụm sân mới', _now.subtract(const Duration(days: 9)), category: 'event', pinned: true, imageUrl: 'https://example.com/anh-that.jpg'),
           _p('km', 'Giảm 20% giờ vàng', _now.subtract(const Duration(hours: 3)), category: 'promo', venueId: 2),
           _p('hq', 'Cập nhật cách đặt sân', _now.subtract(const Duration(days: 1, hours: 2)), category: 'update'),
@@ -173,14 +174,14 @@ void main() {
   });
 
   testWidgets('Banner đầu trang có ảnh minh họa; mọi tin (trừ đánh giá) có ảnh bìa, đánh giá chỉ có ảnh nhỏ của sân', (tester) async {
-    await _open(tester);
+    await _open(tester, venues: _venues(type: 'tennis'));
     expect(_k('news-hero'), findsOneWidget);
     expect(find.descendant(of: _k('news-hero'), matching: find.text('Ảnh minh họa')), findsOneWidget);
     for (final id in ['post-ghim', 'post-km', 'post-hq', 'venue-1']) {
       expect(_k('news-cover-$id'), findsOneWidget, reason: 'tin $id phải có ảnh bìa');
     }
     expect(_k('news-cover-review-r1'), findsNothing);
-    expect(find.descendant(of: _k('news-card-review-r1'), matching: find.text('Cầu lông · Cầu Giấy · ảnh minh họa')), findsOneWidget);
+    expect(find.descendant(of: _k('news-card-review-r1'), matching: find.text('Tennis · Cầu Giấy · ảnh minh họa')), findsOneWidget);
   });
 
   testWidgets('Tin đứng đầu được trình bày lớn hơn (ảnh bìa 16:8), các tin sau 16:7', (tester) async {
@@ -515,7 +516,8 @@ void main() {
       expect(find.descendant(of: _k('news-featured-2'), matching: find.text('4.0 ★ · 1 đánh giá')), findsOneWidget);
       expect(find.descendant(of: _k('news-featured-1'), matching: find.text('Giá mềm nhất môn cầu lông')), findsOneWidget);
       expect(find.descendant(of: _k('news-featured-1'), matching: find.text('80k - 100k/h')), findsOneWidget);
-      expect(find.descendant(of: _k('news-featured-1'), matching: find.text('Ảnh minh họa')), findsOneWidget, reason: 'ảnh kho phải có nhãn');
+      expect(find.descendant(of: _k('news-featured-1'), matching: find.text('Ảnh minh họa')), findsNothing,
+          reason: 'sân cầu lông dùng ảnh đóng gói trong ứng dụng, không phải ảnh kho');
 
       await tester.ensureVisible(_k('news-featured-1'));
       await tester.tap(_k('news-featured-1'));
