@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../data/contact.dart';
 import '../data/info_pages.dart';
+import '../services/log.dart';
 import '../screens/info_page_screen.dart';
 
 /// Các hành động mà chân trang điều khiển được trên trang chủ. Hành động nào để null thì mục tương ứng hiện như chữ thường (không bấm được).
@@ -29,9 +32,24 @@ class FooterActions {
 class AppFooter extends StatelessWidget {
   static const _accent = Color(0xFF38BDF8);
 
+  /// Mở liên kết ra ngoài ứng dụng; thay được trong kiểm thử.
+  static Future<bool> Function(Uri url) launcher = (url) => launchUrl(url, mode: LaunchMode.externalApplication);
+
   final FooterActions actions;
 
   const AppFooter({super.key, this.actions = const FooterActions()});
+
+  Future<void> _open(BuildContext context, String url) async {
+    var opened = false;
+    try {
+      opened = await launcher(Uri.parse(url));
+    } catch (e) {
+      logError('app_footer._open', e);
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Không mở được liên kết: $url')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -409,15 +427,15 @@ class AppFooter extends StatelessWidget {
         _buildContactItem(
           Icons.location_on_outlined,
           'Địa chỉ',
-          '72 Thành Thái, Phường 14, Quận 10\nTP. Hồ Chí Minh, Việt Nam',
+          contactAddress,
         ),
         const SizedBox(height: 10),
-        _buildContactItem(Icons.phone_outlined, 'Hotline', '1900 6750'),
+        _buildContactItem(Icons.phone_outlined, 'Hotline', contactPhone),
         const SizedBox(height: 10),
         _buildContactItem(
           Icons.email_outlined,
           'Email',
-          'support@alobooking.vn',
+          contactEmail,
         ),
         const SizedBox(height: 10),
         _buildContactItem(
@@ -693,39 +711,50 @@ class AppFooter extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildSocialBtn('f', 'Facebook', const Color(0xFF1877F2)),
+        _buildSocialBtn('f', 'Facebook', const Color(0xFF1877F2), url: contactFacebook),
         const SizedBox(width: 8),
-        _buildSocialBtn('Z', 'Zalo', const Color(0xFF0068FF)),
+        _buildSocialBtn('Z', 'Zalo', const Color(0xFF0068FF), url: contactZalo),
         const SizedBox(width: 8),
         _buildSocialBtn('▶', 'YouTube', const Color(0xFFFF0000)),
         const SizedBox(width: 8),
-        _buildSocialBtn('✉', 'Email', _accent),
+        _buildSocialBtn('✉', 'Email', _accent, url: 'mailto:$contactEmail'),
       ],
     );
   }
 
-  Widget _buildSocialBtn(String letter, String tooltip, Color color) {
-    return Tooltip(
-      message: tooltip,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.18),
-          shape: BoxShape.circle,
-          border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
-        ),
-        child: Center(
-          child: Text(
-            letter,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
+  Widget _buildSocialBtn(String letter, String tooltip, Color color, {String? url}) {
+    final circle = Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
+      ),
+      child: Center(
+        child: Text(
+          letter,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
+    );
+    return Tooltip(
+      message: tooltip,
+      // Chưa có liên kết thì chỉ là hình, không bấm được
+      child: url == null
+          ? circle
+          : Builder(
+              builder: (context) => InkWell(
+                key: ValueKey('footer-social-${tooltip.toLowerCase()}'),
+                customBorder: const CircleBorder(),
+                onTap: () => _open(context, url),
+                child: circle,
+              ),
+            ),
     );
   }
 }

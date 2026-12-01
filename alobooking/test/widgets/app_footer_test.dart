@@ -63,6 +63,44 @@ void main() {
     });
   });
 
+  group('Liên hệ', () {
+    testWidgets('Ghi đúng địa chỉ, số điện thoại, email', (tester) async {
+      await _pump(tester);
+      for (final t in ['175 Tây Sơn, Đống Đa, Hà Nội', '0396392904', 'dinhngochuymmt@gmail.com']) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+    });
+
+    testWidgets('Nút Facebook, Zalo, Email mở đúng liên kết', (tester) async {
+      final opened = <String>[];
+      final original = AppFooter.launcher;
+      AppFooter.launcher = (url) async {
+        opened.add(url.toString());
+        return true;
+      };
+      addTearDown(() => AppFooter.launcher = original);
+      await _pump(tester);
+      for (final name in ['facebook', 'zalo', 'email']) {
+        final button = _k('footer-social-$name');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pump();
+      }
+      expect(opened, ['https://www.facebook.com/anhs.huys.169', 'https://zalo.me/0396392904', 'mailto:dinhngochuymmt@gmail.com']);
+    });
+
+    testWidgets('Không mở được thì báo cho người dùng kèm liên kết', (tester) async {
+      final original = AppFooter.launcher;
+      AppFooter.launcher = (url) async => false;
+      addTearDown(() => AppFooter.launcher = original);
+      await _pump(tester);
+      await tester.ensureVisible(_k('footer-social-zalo'));
+      await tester.tap(_k('footer-social-zalo'));
+      await tester.pump();
+      expect(find.textContaining('Không mở được liên kết: https://zalo.me/0396392904'), findsOneWidget);
+    });
+  });
+
   group('Liên kết', () {
     testWidgets('Liên kết nhanh và các môn gọi đúng hành động', (tester) async {
       final calls = <String>[];
