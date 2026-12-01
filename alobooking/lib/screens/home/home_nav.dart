@@ -116,7 +116,7 @@ extension _HomeNav on _HomeScreenState {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (_) => FeaturedScreen(venues: _allVenues)),
+                        builder: (_) => FeaturedScreen(venues: _allVenues, favorites: _favorites)),
                   ),
                 ),
 
