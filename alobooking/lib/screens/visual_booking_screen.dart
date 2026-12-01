@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../data/contact.dart';
 import '../models/venue.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';

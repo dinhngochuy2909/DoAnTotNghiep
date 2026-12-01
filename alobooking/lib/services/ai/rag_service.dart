@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../forecast/booking_count_model.dart' show WeatherInput;
+import '../../data/contact.dart';
 import '../forecast/booking_count_service.dart';
 import '../forecast/demand_forecast_service.dart';
 import '../weather/weather_service.dart';
@@ -281,9 +282,9 @@ Chủ sân: ${v.ownerName}''',
           category: 'policy',
           title: 'Chính sách hủy sân, dời lịch, hoàn cọc',
           keywords: ['huy san', 'doi lich', 'hoan tien', 'hoan coc', 'bao luu', 'mua bao'],
-          content: '''- Lịch đã đặt không tự hủy được trên ứng dụng. Nếu có sự cố, liên hệ chủ sân hoặc Hotline 0364059999.
+          content: '''- Lịch đã đặt không tự hủy được trên ứng dụng. Nếu có sự cố, liên hệ chủ sân hoặc Hotline $contactPhone.
 - Nếu đã chuyển khoản, việc hoàn tiền (nếu có) do chủ sân xử lý theo chính sách của sân.
-- Muốn dời lịch hoặc đổi khung giờ: liên hệ chủ sân hoặc Hotline 0364059999.''',
+- Muốn dời lịch hoặc đổi khung giờ: liên hệ chủ sân hoặc Hotline $contactPhone.''',
         ),
         RagKnowledgeChunk(
           id: 'policy_fixed',
@@ -292,7 +293,7 @@ Chủ sân: ${v.ownerName}''',
           keywords: ['co dinh', 'thang', 'quy', 'hang tuan', 'chiet khau', 'hotline'],
           content: '''- Đặt cố định hàng tuần (2-3 buổi/tuần) từ 1 tháng trở lên: chiết khấu 15% tổng tiền giờ.
 - Ưu tiên giữ ca giờ vàng 16:00–22:00.
-- Đăng ký qua Hotline/Zalo 0364059999 để nhân viên khoá sân cố định.''',
+- Đăng ký qua Hotline/Zalo $contactPhone để nhân viên khoá sân cố định.''',
         ),
         RagKnowledgeChunk(
           id: 'policy_payment',
@@ -339,7 +340,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
           category: 'guide',
           title: 'Liên hệ hỗ trợ',
           keywords: ['lien he', 'hotline', 'zalo', 'ho tro', 'so dien thoai', 'tong dai'],
-          content: 'Hotline/Zalo hỗ trợ AloBooking: 0364059999.',
+          content: 'Hotline/Zalo hỗ trợ AloBooking: $contactPhone.',
         ),
       ];
 
@@ -692,7 +693,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     if (venues.isNotEmpty) {
       b.writeln('\n## SÂN PHÙ HỢP (${venues.length} kết quả, đã sắp xếp theo yêu cầu)');
       if (intent.amenities.contains('mai_che')) {
-        b.writeln('LƯU Ý: dữ liệu KHÔNG ghi sân nào có mái che/trong nhà. Các sân dưới đây chỉ là cầu lông/pickleball (thường chơi trong nhà). Đừng khẳng định chắc chắn có mái che; hãy nói "thường là sân trong nhà" và khuyên khách hỏi Hotline 0364059999 để xác nhận.');
+        b.writeln('LƯU Ý: dữ liệu KHÔNG ghi sân nào có mái che/trong nhà. Các sân dưới đây chỉ là cầu lông/pickleball (thường chơi trong nhà). Đừng khẳng định chắc chắn có mái che; hãy nói "thường là sân trong nhà" và khuyên khách hỏi Hotline $contactPhone để xác nhận.');
       }
       for (var i = 0; i < venues.length; i++) {
         b.writeln('[Sân ${i + 1}]');

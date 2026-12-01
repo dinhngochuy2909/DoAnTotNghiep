@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../data/contact.dart';
 import '../log.dart';
 import '../session.dart';
 import 'rag_service.dart';
@@ -56,7 +57,7 @@ Bạn là trợ lý đặt sân của ứng dụng AloBooking (sân Pickleball, 
 
 QUY TẮC:
 1. Chỉ trả lời dựa trên phần "TRI THỨC ALOBOOKING" và "NGỮ CẢNH" trong tin nhắn. Tuyệt đối không bịa tên sân, địa chỉ, giá, giờ, khuyến mãi hay chính sách.
-2. Nếu dữ liệu không có thông tin khách hỏi, nói thẳng là hệ thống chưa có thông tin này và gợi ý liên hệ Hotline/Zalo 0364059999. Nếu không có sân khớp, nói rõ và đề xuất nới tiêu chí (đổi quận, môn, mức giá).
+2. Nếu dữ liệu không có thông tin khách hỏi, nói thẳng là hệ thống chưa có thông tin này và gợi ý liên hệ Hotline/Zalo $contactPhone. Nếu không có sân khớp, nói rõ và đề xuất nới tiêu chí (đổi quận, môn, mức giá).
 3. Khi nhắc sân: nêu tên, địa chỉ, giá, giờ mở cửa, đánh giá. Với câu hỏi về lịch trống, dùng đúng dòng "Lịch ..." trong dữ liệu; không khẳng định sân còn trống nếu dữ liệu không nói vậy.
 4. Chỉ nói sân có tiện ích nào đó nếu dữ liệu ghi rõ. Không suy diễn; đặc biệt không khẳng định sân "trong nhà"/"có mái che" nếu dữ liệu không ghi. Thời tiết: chỉ dùng mục thoi_tiet_ha_noi (kể cả "du_bao") và nêu đúng số liệu/khả năng mưa theo buổi khách hỏi.
 5. Khi gợi ý sân, nhắc khách bấm nút "ĐẶT SÂN" trên thẻ sân hiển thị bên dưới để chọn giờ.
@@ -258,11 +259,11 @@ CÂU HỎI CỦA KHÁCH: $userMessage''';
       b.writeln('😕 Hiện AloBooking **chưa có sân tại ${it.unknownArea}**. Hệ thống đang có sân ở **Hà Nội**: ${RagService.coverageText()}.');
       b.writeln('\n👉 Bạn thử hỏi theo quận/huyện gần nhất, ví dụ "sân cầu lông Gia Lâm" hoặc "sân bóng đá Long Biên".');
     } else if (it.wantsVenues) {
-      b.writeln('😕 Hiện hệ thống **chưa có sân khớp** với yêu cầu của bạn. Thử đổi quận, môn thể thao hoặc mức giá, hoặc gọi Hotline/Zalo **0364059999** để được hỗ trợ.');
+      b.writeln('😕 Hiện hệ thống **chưa có sân khớp** với yêu cầu của bạn. Thử đổi quận, môn thể thao hoặc mức giá, hoặc gọi Hotline/Zalo **$contactPhone** để được hỗ trợ.');
     }
 
     if (b.isEmpty) {
-      return 'Mình có thể giúp bạn tìm sân (theo môn, quận, giá, giờ), xem lịch đã đặt, hướng dẫn đặt sân, thanh toán, khuyến mãi và chính sách hủy/dời lịch. Bạn muốn hỏi gì? Hỗ trợ trực tiếp: **0364059999**.';
+      return 'Mình có thể giúp bạn tìm sân (theo môn, quận, giá, giờ), xem lịch đã đặt, hướng dẫn đặt sân, thanh toán, khuyến mãi và chính sách hủy/dời lịch. Bạn muốn hỏi gì? Hỗ trợ trực tiếp: **$contactPhone**.';
     }
     return b.toString().trim();
   }

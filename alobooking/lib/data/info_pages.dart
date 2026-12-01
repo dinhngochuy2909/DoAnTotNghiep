@@ -246,7 +246,7 @@ class InfoPages {
         'Việc hoàn tiền (nếu có) do chủ sân xử lý theo chính sách của sân. AloBooking chưa hoàn tiền tự động.',
       ]),
       InfoSection('Chuyển khoản sai', paragraphs: [
-        'Nếu bạn chuyển sai số tiền hoặc nội dung, hãy liên hệ ban quản lý qua mục "Liên hệ & Hỗ trợ" ở cuối trang, kèm mã đơn (dạng BK-123456) để được đối soát.',
+        'Nếu bạn chuyển sai số tiền hoặc nội dung, hãy liên hệ ban quản lý qua mục "Liên hệ & Hỗ trợ" ở cuối trang, kèm mã đơn (BK và các chữ số, ví dụ BK-482193057) để được đối soát.',
       ]),
     ],
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../data/contact.dart';
 import '../data/venue_photos.dart';
 import '../models/venue.dart';
 import '../widgets/venue_image_view.dart';
@@ -569,11 +570,11 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
                         InkWell(
                           onTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Hotline quản lý sân: 0988.123.456')),
+                              const SnackBar(content: Text('Hotline quản lý sân: $contactPhone')),
                             );
                           },
                           child: const Text(
-                            'Liên hệ: 0988.123.456',
+                            'Liên hệ: $contactPhone',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFF0284C7),
@@ -789,7 +790,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> with SingleTicker
               ),
               SizedBox(height: 6),
               Text(
-                'Lịch đã đặt không tự hủy được trên ứng dụng. Nếu có sự cố, hãy liên hệ chủ sân hoặc Hotline/Zalo 0364059999; '
+                'Lịch đã đặt không tự hủy được trên ứng dụng. Nếu có sự cố, hãy liên hệ chủ sân hoặc Hotline/Zalo $contactPhone; '
                 'việc hoàn tiền (nếu có) do chủ sân xử lý theo chính sách riêng của từng sân.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.45),
               ),

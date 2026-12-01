@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import '../data/contact.dart';
 import '../models/venue.dart';
 import '../widgets/venue_image_view.dart';
 import '../services/ai/gemini_service.dart';
@@ -330,7 +331,7 @@ Bạn cần tìm sân nào?''';
     } catch (e) {
       logError('chatbot_screen._sendMessage', e);
       aiResponse =
-          'Xin lỗi, mình chưa tải được dữ liệu lúc này. Bạn thử lại sau hoặc gọi Hotline/Zalo **0364059999** nhé.';
+          'Xin lỗi, mình chưa tải được dữ liệu lúc này. Bạn thử lại sau hoặc gọi Hotline/Zalo **$contactPhone** nhé.';
     }
 
     if (mounted) {

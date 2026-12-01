@@ -494,7 +494,7 @@ extension _BookingConfirm on _VisualBookingScreenState {
                     ),
                     child: Text(
                       'Hệ thống chưa khai báo tài khoản nhận tiền nên chưa tạo được mã QR. '
-                      'Vui lòng liên hệ hotline 0364059999 để nhận thông tin chuyển khoản cho đơn $code.',
+                      'Vui lòng liên hệ hotline $contactPhone để nhận thông tin chuyển khoản cho đơn $code.',
                       style: const TextStyle(fontSize: 12.5, height: 1.4, color: _Vb.warn),
                     ),
                   ),

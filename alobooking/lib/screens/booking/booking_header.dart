@@ -348,7 +348,7 @@ extension _BookingHeader on _VisualBookingScreenState {
                   ),
                   TextSpan(text: 'Nếu bạn cần đặt lịch cố định vui lòng liên hệ: '),
                   TextSpan(
-                    text: '0364059999',
+                    text: contactPhone,
                     style: TextStyle(fontWeight: FontWeight.bold, color: _Vb.text),
                   ),
                   TextSpan(text: ' để được hỗ trợ'),
