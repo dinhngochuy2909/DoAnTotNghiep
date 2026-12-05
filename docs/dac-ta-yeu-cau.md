@@ -143,7 +143,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 
 - Một người vẫn có thể giữ nhiều chỗ liên tục (mỗi chỗ tự hết hạn sau 15 phút) vì chưa giới hạn số đơn đang chờ của một tài khoản.
 - Đơn tạo trước khi có khóa giữ giờ không có khóa và không tự hết hạn.
-- Trợ lý trên bản web công khai trả lời bằng phương án dự phòng (không có khóa Gemini). Máy nhận đã có cổng gọi Gemini nhưng chưa bật.
+- Trên bản web công khai, trợ lý chỉ gọi Gemini (qua cổng của máy nhận, bật từ 05/12/2026) khi khách đã đăng nhập; khách chưa đăng nhập nhận câu trả lời theo phương án dự phòng. Giới hạn 30 câu mỗi 10 phút được đếm riêng ở từng máy chủ của Cloudflare, nên chỉ chặn được lạm dụng thô.
 - Lịch trống và khách quen vẫn đối chiếu sân theo tên.
 - Bản Android chưa có bản đồ, chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
 - Số đơn thật còn ít nên mô hình dự báo chưa chứng minh được hiệu quả trên dữ liệu thật. Kết quả trên dữ liệu mô phỏng chỉ cho thấy mô hình tìm lại được các quy luật đã gài.

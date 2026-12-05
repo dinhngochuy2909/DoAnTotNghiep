@@ -24,6 +24,8 @@ wrangler deploy
 
 rồi build web thêm `--dart-define=GEMINI_PROXY_URL=https://alobooking-sepay.<tên>.workers.dev` (không ghi đuôi `/gemini`, ứng dụng tự thêm). Chưa đặt khóa thì đường dẫn trả 503 và trợ lý dùng phương án dự phòng.
 
+Máy nhận được đặt chạy ở Mỹ (`[placement]` trong `wrangler.toml`): khách ở Việt Nam thường vào trạm Cloudflare ở Hồng Kông, nơi Gemini từ chối yêu cầu ("User location is not supported").
+
 ## Cài đặt (làm một lần)
 
 ```

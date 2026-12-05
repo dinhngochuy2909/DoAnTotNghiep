@@ -11,3 +11,8 @@ APP_ORIGIN = "https://alobooking-b2484.web.app"
 # Cứ 5 phút hủy đơn giữ chỗ quá 15 phút chưa trả tiền (gói miễn phí của Cloudflare có sẵn lịch chạy này).
 [triggers]
 crons = ["*/5 * * * *"]
+
+# Chạy máy nhận ở Mỹ: khách ở Việt Nam thường vào trạm Hồng Kông, nơi Gemini từ chối ("User location is not supported").
+[placement]
+mode = "targeted"
+region = "gcp:us-central1"
