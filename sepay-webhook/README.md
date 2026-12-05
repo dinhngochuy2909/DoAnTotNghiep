@@ -13,7 +13,7 @@ Chuyển thiếu tiền, sai mã, đơn đã hủy, số tiền trên đơn th�
 
 Cứ 5 phút (`crons` trong `wrangler.toml`), máy nhận tìm đơn khách đặt còn "Chờ xác nhận" quá 15 phút kể từ lúc tạo, chuyển sang "Đã hủy", cập nhật lịch bận và gỡ khóa giữ giờ. Việc này cần tài khoản máy nhận (`BOT_EMAIL`).
 
-## Cổng gọi Gemini (chưa bật)
+## Cổng gọi Gemini
 
 Đường dẫn `/gemini` gọi Gemini thay cho trình duyệt để khóa không nằm trong bản web: chỉ nhận người đã đăng nhập, tối đa 30 câu mỗi 10 phút một người. Muốn bật:
 
@@ -22,7 +22,7 @@ wrangler secret put GEMINI_API_KEY      # khóa Gemini mới, chỉ lưu ở Clo
 wrangler deploy
 ```
 
-rồi build web thêm `--dart-define=GEMINI_PROXY_URL=https://alobooking-sepay.<tên>.workers.dev/gemini`. Chưa đặt khóa thì đường dẫn trả 503 và trợ lý dùng phương án dự phòng.
+rồi build web thêm `--dart-define=GEMINI_PROXY_URL=https://alobooking-sepay.<tên>.workers.dev` (không ghi đuôi `/gemini`, ứng dụng tự thêm). Chưa đặt khóa thì đường dẫn trả 503 và trợ lý dùng phương án dự phòng.
 
 ## Cài đặt (làm một lần)
 

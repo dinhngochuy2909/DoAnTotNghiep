@@ -70,11 +70,11 @@ Cần Android SDK và Java 17 trở lên (biến `JAVA_HOME`). Trên Windows, n�
 Đang chạy tại https://alobooking-b2484.web.app. Trong thư mục `alobooking/`:
 
 ```
-flutter build web --release --no-tree-shake-icons --dart-define-from-file=dart_defines.json --dart-define=GEMINI_API_KEY=
+flutter build web --release --no-tree-shake-icons --dart-define-from-file=dart_defines.json --dart-define=GEMINI_API_KEY= --dart-define=GEMINI_PROXY_URL=https://alobooking-sepay.<tên>.workers.dev
 firebase deploy --only hosting
 ```
 
-Tham số cuối giữ cho khóa Gemini không lọt vào bản web công khai. Mật khẩu demo chỉ được nạp ở bản debug.
+`--dart-define=GEMINI_API_KEY=` giữ cho khóa Gemini không lọt vào bản web công khai. `GEMINI_PROXY_URL` là địa chỉ máy nhận: trợ lý gọi Gemini qua đó khi khách đã đăng nhập (xem [sepay-webhook/README.md](sepay-webhook/README.md)). Mật khẩu demo chỉ được nạp ở bản debug.
 
 ## Đăng nhập và bảo mật
 
