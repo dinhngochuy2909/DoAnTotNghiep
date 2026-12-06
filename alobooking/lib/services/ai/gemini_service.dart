@@ -53,7 +53,7 @@ class GeminiService {
   ];
 
   static const _systemPrompt = '''
-Bạn là trợ lý đặt sân của ứng dụng AloBooking (sân Pickleball, Cầu lông, Bóng đá, Tennis tại Hà Nội).
+Bạn là trợ lý đặt sân của ứng dụng AloBooking (sân Pickleball, Cầu lông, Bóng đá, Tennis, Bóng rổ tại Hà Nội).
 
 QUY TẮC:
 1. Chỉ trả lời dựa trên phần "TRI THỨC ALOBOOKING" và "NGỮ CẢNH" trong tin nhắn. Tuyệt đối không bịa tên sân, địa chỉ, giá, giờ, khuyến mãi hay chính sách.
@@ -99,7 +99,7 @@ Câu hỏi mới của khách: "$userMessage"
 
 Phân tích câu hỏi MỚI (dùng lịch sử để hiểu câu nối tiếp như "còn quận khác thì sao", "rẻ hơn thì sao", "sân đó mấy giờ mở"; nếu khách đổi chủ đề thì bỏ điều kiện cũ). Câu nối tiếp chỉ kế thừa môn, quận hoặc tên sân của lượt trước; KHÔNG kế thừa giá, giờ, ngày, tiện ích, giờ vàng nếu khách không nhắc lại. Trả về JSON đúng các khóa:
 {
- "sport": "pickleball|badminton|football|tennis|null",
+ "sport": "pickleball|badminton|football|tennis|basketball|null",
  "districts": ["tên quận/huyện Hà Nội khách nhắc tới, tiếng Việt có dấu"],
  "other_area": "tỉnh/thành ngoài Hà Nội khách nhắc tới hoặc null",
  "max_price_k": số nghìn đồng/giờ tối đa hoặc null,

@@ -230,9 +230,7 @@ extension _BookingHeader on _VisualBookingScreenState {
                 const SizedBox(width: 14),
                 _buildLegendItem(_Vb.booked, 'Đã đặt'),
                 const SizedBox(width: 14),
-                _buildLegendItem(_Vb.locked, 'Khoá'),
-                const SizedBox(width: 14),
-                _buildLegendItem(const Color(0xFFD946EF), 'Sự kiện', isEvent: true),
+                _buildLegendItem(_Vb.locked, 'Đã qua'),
                 const SizedBox(width: 18),
                 InkWell(
                   onTap: _showPriceInfoDialog,
@@ -270,7 +268,7 @@ extension _BookingHeader on _VisualBookingScreenState {
     );
   }
 
-  Widget _buildLegendItem(Color color, String label, {bool hasBorder = false, bool isEvent = false}) {
+  Widget _buildLegendItem(Color color, String label, {bool hasBorder = false}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -282,11 +280,6 @@ extension _BookingHeader on _VisualBookingScreenState {
             borderRadius: BorderRadius.circular(4),
             border: hasBorder ? Border.all(color: const Color(0xFF52525B), width: 1) : null,
           ),
-          child: isEvent
-              ? const Center(
-                  child: Text('!', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                )
-              : null,
         ),
         const SizedBox(width: 5),
         Text(

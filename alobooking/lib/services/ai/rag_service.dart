@@ -35,7 +35,7 @@ class RagKnowledgeChunk {
 
 /// Ý định / các ràng buộc trích xuất từ câu hỏi.
 class RagIntent {
-  String? sport; // pickleball | badminton | football | tennis
+  String? sport; // pickleball | badminton | football | tennis | basketball
   String? district; // đã chuẩn hoá không dấu
   String? districtLabel;
   final List<String> districts = []; // mọi quận được nhắc tới (để so sánh), đã bỏ dấu
@@ -251,6 +251,8 @@ class RagService {
         return 'Bóng đá';
       case 'tennis':
         return 'Tennis';
+      case 'basketball':
+        return 'Bóng rổ';
       default:
         return type;
     }
@@ -384,6 +386,8 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
       it.sport = 'football';
     } else if (RegExp(r'tennis|quan vot').hasMatch(q)) {
       it.sport = 'tennis';
+    } else if (RegExp(r'bong ro|basketball').hasMatch(q)) {
+      it.sport = 'basketball';
     }
 
     // Quận
@@ -521,7 +525,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     Venue? best;
     double bestScore = 0;
     final qTokens = q.split(' ').toSet();
-    const generic = {'san', 'cum', 'cau', 'long', 'bong', 'da', 'mini', 'tennis', 'pickleball', 'club', 'clb', 'trung', 'tam', 'the', 'thao', 'ha', 'noi'};
+    const generic = {'san', 'cum', 'cau', 'long', 'bong', 'da', 'ro', 'mini', 'tennis', 'pickleball', 'club', 'clb', 'trung', 'tam', 'the', 'thao', 'ha', 'noi'};
     for (final v in _venues) {
       final name = RagText.norm(v.name);
       if (q.contains(name)) return v;
@@ -551,7 +555,7 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     bool b(String k) => m[k] == true;
 
     final sport = s('sport');
-    it.sport = const {'pickleball', 'badminton', 'football', 'tennis'}.contains(sport) ? sport : null;
+    it.sport = const {'pickleball', 'badminton', 'football', 'tennis', 'basketball'}.contains(sport) ? sport : null;
 
     final known = {..._districts, ..._venues.expand(_districtNames)}..remove('');
     it.districts.clear();

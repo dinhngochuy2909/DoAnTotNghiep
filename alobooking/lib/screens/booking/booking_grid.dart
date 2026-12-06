@@ -180,7 +180,7 @@ extension _BookingGrid on _VisualBookingScreenState {
         left: prevBooked ? BorderSide.none : const BorderSide(color: edge, width: 1),
         right: nextBooked ? BorderSide.none : const BorderSide(color: edge, width: 1),
       );
-    } else if (status == 'locked' || _isPast(h)) {
+    } else if (_isPast(h)) {
       cellColor = _Vb.locked;
       cellBorder = Border.all(color: _Vb.border, width: 0.5);
     } else {

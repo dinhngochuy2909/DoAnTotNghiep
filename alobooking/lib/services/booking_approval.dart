@@ -6,7 +6,9 @@ import 'firestore_service.dart' show BookingItem;
 /// Quy tắc: người duyệt là CHỦ CỦA SÂN được đặt. Admin không cần (và không được) duyệt đơn của sân đã có chủ riêng,
 /// chỉ xem được. Sân không có chủ thật (do hệ thống/admin quản lý, ví dụ địa điểm nhập từ dữ liệu mở) thì admin là người duyệt.
 ///
-/// Lưu ý: đây là kiểm soát ở giao diện. Luật Firestore của dự án hiện còn mở nên chưa chặn được ở phía máy chủ.
+/// Lưu ý: quy ước "admin không duyệt đơn của sân đã có chủ riêng" là kiểm soát ở giao diện. Luật Firestore (firestore.rules)
+/// chỉ cho chủ sân của đơn, quản trị viên và tài khoản máy nhận SePay đổi trạng thái đơn; khách thì không, nhưng luật
+/// vẫn cho quản trị viên đổi cả đơn của sân có chủ riêng.
 class BookingApproval {
   BookingApproval._();
 

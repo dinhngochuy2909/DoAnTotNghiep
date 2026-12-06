@@ -31,7 +31,7 @@ class _Vb {
   static const accent = Color(0xFF38BDF8); // xanh lá sáng
   static const selected = Color(0xFF075985); // ô đang chọn
   static const booked = Color(0xFFB91C1C); // ô đã đặt
-  static const locked = Color(0xFF3F3F46); // ô khoá
+  static const locked = Color(0xFF3F3F46); // ô giờ đã qua
   static const gold = Color(0xFFFACC15);
   static const warn = Color(0xFFFBBF24);
 }
@@ -163,7 +163,7 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Giá một giờ theo khoảng giá của sân: khung thường = giá thấp, từ 17h = giá cao.
+  /// Giá một giờ theo khoảng giá của sân: ngoài ca vàng = giá thấp, ca vàng 16:00 – 22:00 = giá cao.
   int _priceForHour(int hour) => BookingSlots.priceForHour(widget.venue, hour);
 
   int _totalPrice(Iterable<int> hours) => hours.fold(0, (sum, h) => sum + _priceForHour(h));
@@ -217,25 +217,6 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
     if (_isPast(hour)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Khung giờ này đã qua. Vui lòng chọn giờ muộn hơn.'), duration: Duration(seconds: 2)),
-      );
-      return;
-    }
-    if (status == 'locked') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🔒 Khung giờ này đang khoá hoặc bảo trì.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-    if (status == 'event') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🟪 Khung giờ này đang diễn ra Sự kiện / Giải đấu thi đấu.'),
-          duration: Duration(seconds: 2),
-          backgroundColor: Color(0xFFD946EF),
-        ),
       );
       return;
     }

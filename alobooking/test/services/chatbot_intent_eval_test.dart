@@ -105,6 +105,13 @@ void main() {
 
   // Ngưỡng chỉ để phát hiện khi sửa luật làm kết quả tụt xuống. Số đo được in ra khi chạy.
   // Trước khi sửa theo bộ này: dev 39/49, giữ riêng 18/25.
+  test('nhận môn bóng rổ và không nhầm với bóng đá', () {
+    expect(RagService.parseIntent('tìm sân bóng rổ ở Cầu Giấy').sport, 'basketball');
+    expect(RagService.parseIntent('Có sân basketball nào không').sport, 'basketball');
+    expect(RagService.parseIntent('sân bóng đá ở Cầu Giấy').sport, 'football');
+    expect(RagService.sportLabel('basketball'), 'Bóng rổ');
+  });
+
   test('bộ dùng để sửa luật', () => expect(measure('dev'), greaterThanOrEqualTo(0.95)));
   test('bộ giữ riêng để kiểm tra', () => expect(measure('heldout'), greaterThanOrEqualTo(0.75)));
 }

@@ -334,14 +334,20 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                       // Sửa sân cũng chuyển về pending để Admin duyệt lại nếu cần
                       approvalStatus: 'pending',
                     );
-                    await FirestoreService.updateVenue(updated);
+                    final saved = await FirestoreService.updateVenue(updated);
+                    if (!saved) {
+                      _showToast('Không lưu được thay đổi. Kiểm tra kết nối rồi thử lại.', isError: true);
+                      return;
+                    }
                     final idx = _allVenues.indexWhere((v) => v.id == updated.id);
                     if (idx != -1) {
                       setState(() => _allVenues[idx] = updated);
                     }
                     _showToast('Đã cập nhật sân. Đang chờ Admin duyệt lại thông tin!');
                   } else {
-                    final newId = DateTime.now().millisecondsSinceEpoch % 100000;
+                    // Mã sân là mã tài liệu: lấy số lớn nhất đang có cộng 1. Hai chủ sân đăng ký cùng lúc mà trùng mã
+                    // thì lần ghi sau bị Firestore từ chối (mã đã tồn tại) và được báo lại ở dưới.
+                    final newId = _allVenues.fold<int>(0, (top, v) => v.id > top ? v.id : top) + 1;
                     final newVenue = Venue(
                       id: newId,
                       name: nameCtrl.text.trim(),
@@ -362,7 +368,11 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                       courtCount: courtCount,
                       approvalStatus: 'pending', // Yêu cầu admin duyệt
                     );
-                    await FirestoreService.addVenue(newVenue);
+                    final created = await FirestoreService.addVenue(newVenue);
+                    if (!created) {
+                      _showToast('Không đăng ký được sân. Kiểm tra kết nối rồi thử lại.', isError: true);
+                      return;
+                    }
                     setState(() => _allVenues.insert(0, newVenue));
                     _showToast('Đăng ký sân thành công! Hồ sơ đang chờ Super Admin phê duyệt.');
                   }
