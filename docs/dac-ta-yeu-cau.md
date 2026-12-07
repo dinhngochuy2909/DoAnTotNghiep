@@ -15,7 +15,7 @@ Tài liệu mô tả đúng sản phẩm hiện có trong mã nguồn. Những p
 Ứng dụng đặt sân thể thao (bản chính chạy trên web) (cầu lông, pickleball, bóng đá, tennis, bóng rổ), dữ liệu sân tập trung ở Hà Nội:
 - **Khách hàng** tìm sân, xem lịch trống theo sân con và theo giờ, đặt sân và thanh toán bằng chuyển khoản VietQR; đơn tự xác nhận khi tiền về (qua SePay).
 - **Chủ sân** quản lý cụm sân của mình và tự duyệt đơn đặt.
-- **Quản trị viên** duyệt cụm sân đăng mới, theo dõi đơn, thanh toán, khách hàng, tin tức, thống kê và dự báo.
+- **Quản trị viên** duyệt cụm sân đăng mới, theo dõi đơn, thanh toán, khách hàng, tin tức, thống kê và dự báo, cấu hình trợ lý AI.
 - **Khách vãng lai** xem sân, bản đồ, trang Khám phá và hỏi trợ lý ảo.
 
 ### 1.2 Thành phần hệ thống
@@ -71,6 +71,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 | UC15 | Duyệt đơn của sân do hệ thống quản lý | Quản trị viên |
 | UC16 | Đăng và quản lý tin tức | Quản trị viên |
 | UC17 | Xem thống kê và dự báo số đơn | Quản trị viên |
+| UC18 | Cấu hình trợ lý AI (chọn model Gemini) | Quản trị viên |
 
 ### 2.2 Quy tắc nghiệp vụ
 
@@ -106,6 +107,8 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 
 **Chatbot và dự báo**
 - Chatbot chỉ đọc sân đã duyệt, không phải sân minh họa; khi không gọi được Gemini thì trình bày trực tiếp dữ liệu đã truy xuất ([quy trình](diagrams/chatbot-rag.png)).
+- Chatbot chỉ trả lời chuyện sân thể thao và đặt sân trên AloBooking. Câu hỏi được xếp phạm vi (về sân, chào hỏi, lạc đề) bằng luật và bằng Gemini; câu lạc đề nhận câu từ chối soạn sẵn, không tìm sân và không gọi Gemini để trả lời. Câu có chữ rõ về sân ("sân", "đặt lịch", "thanh toán"...) không bao giờ bị từ chối.
+- Quản trị viên chọn model Gemini viết câu trả lời (danh sách lấy từ Google, có bí danh "-latest" luôn trỏ tới bản mới nhất), thử model trước khi lưu, chỉnh độ tự do, độ dài và hướng dẫn thêm, hoặc tắt Gemini. Model chọn lỗi thì chatbot chuyển sang các model mặc định; bước hiểu câu hỏi luôn dùng model mặc định. Cấu hình lưu ở `settings/chatbot`: ai cũng đọc, chỉ quản trị viên sửa, không chứa khóa API.
 - Dự báo số đơn 7 ngày tới từ thứ trong tuần, ngày lễ và Tết, mùa, mưa, nhiệt độ; đánh giá bằng kiểm định chéo (MAE, RMSE, độ phủ 80%) so với "luôn đoán trung bình", "chỉ dùng giả định", "bằng cùng thứ tuần trước" và "trung bình 7 ngày trước" ([quy trình](diagrams/du-bao-so-don.png)).
 - Dữ liệu mô phỏng luôn có nhãn và không ghi lên Firestore.
 
@@ -135,6 +138,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 | Xác nhận, hủy, hoàn thành đơn | Không | Không | Đơn sân của mình | Chỉ đơn sân hệ thống |
 | Xem đơn, thanh toán, khách hàng | Không | Không | Của sân mình | Có |
 | Đăng tin tức | Không | Không | Không | Có |
+| Cấu hình trợ lý AI | Không | Không | Không | Có |
 | Thống kê và dự báo toàn hệ thống | Không | Không | Doanh thu của mình | Có |
 
 ---

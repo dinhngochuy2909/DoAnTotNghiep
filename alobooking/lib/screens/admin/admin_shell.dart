@@ -13,6 +13,7 @@ extension _AdminShell on _AdminScreenState {
       (3, Icons.people_outline_rounded, 'Khách hàng', 0),
       (4, Icons.account_balance_wallet_outlined, 'Thanh toán', 0),
       (5, Icons.campaign_outlined, 'Tin tức', 0),
+      (6, Icons.smart_toy_outlined, 'Trợ lý AI', 0),
     ];
     final user = AuthService.currentUser;
     final name = (user != null && user.fullName.trim().isNotEmpty) ? user.fullName.trim() : 'Quản trị viên';
@@ -509,6 +510,8 @@ extension _AdminShell on _AdminScreenState {
         return _minWidthScroll(_buildPaymentsTab());
       case 5:
         return _buildNewsTab();
+      case 6:
+        return const AdminChatbotPanel();
       default:
         return _buildAnalyticsTab();
     }

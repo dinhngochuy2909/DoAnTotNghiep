@@ -41,17 +41,18 @@ export async function geminiProxy(request, env, http, now) {
   const cors = {
     'Access-Control-Allow-Origin': env.APP_ORIGIN || 'null',
     'Access-Control-Allow-Headers': 'authorization,content-type',
-    'Access-Control-Allow-Methods': 'POST',
+    'Access-Control-Allow-Methods': 'GET,POST',
     Vary: 'Origin',
   };
   const reply = (body, status) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-  if (request.method !== 'POST') return reply({ error: 'method' }, 405);
+  const listing = request.method === 'GET'; // GET: danh sách model cho trang quản trị; POST: hỏi một model
+  if (!listing && request.method !== 'POST') return reply({ error: 'method' }, 405);
   if (!env.GEMINI_API_KEY || !env.FIREBASE_API_KEY) return reply({ error: 'chưa bật' }, 503);
   if (request.headers.get('Origin') !== env.APP_ORIGIN) return reply({ error: 'origin' }, 403);
 
   const model = new URL(request.url).searchParams.get('model') || '';
-  if (!GEMINI_MODEL.test(model)) return reply({ error: 'model' }, 400);
+  if (!listing && !GEMINI_MODEL.test(model)) return reply({ error: 'model' }, 400);
 
   const idToken = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
   if (!idToken) return reply({ error: 'đăng nhập' }, 401);
@@ -65,6 +66,10 @@ export async function geminiProxy(request, env, http, now) {
   if (recent.length >= GEMINI_LIMIT) return reply({ error: 'quá nhiều yêu cầu' }, 429);
   geminiUse.set(uid, [...recent, now()]);
 
+  if (listing) {
+    const all = await http('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
+    return reply(await all.text(), all.status);
+  }
   const body = await request.text();
   if (body.length > 60_000) return reply({ error: 'quá dài' }, 413);
   const res = await http(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

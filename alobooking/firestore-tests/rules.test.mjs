@@ -260,6 +260,17 @@ test('khách không đặt được sân chưa duyệt của người khác', as
   await allowed(commit(order(pending('BK-700002', 'chu1')), 'chu1'), 'chủ sân đặt hộ ở sân mình');
 });
 
+test('cấu hình trợ lý AI: ai cũng đọc, chỉ quản trị viên sửa', async () => {
+  const config = { model: 'gemini-3.5-flash-lite', useModel: true };
+  await denied(create('settings', 'chatbot', config, 'khachA'), 'khách đặt cấu hình trợ lý');
+  await denied(create('settings', 'chatbot', config, 'chu1'), 'chủ sân đặt cấu hình trợ lý');
+  await allowed(create('settings', 'chatbot', config, 'adm'), 'quản trị viên lưu cấu hình');
+  await allowed(get('settings/chatbot'), 'khách vãng lai đọc cấu hình');
+  await denied(update('settings/chatbot', { useModel: false }, 'khachA'), 'khách sửa cấu hình');
+  await allowed(update('settings/chatbot', { useModel: false }, 'adm'), 'quản trị viên sửa cấu hình');
+  await denied(create('settings', 'khac', config, 'adm'), 'tài liệu cài đặt chưa khai báo');
+});
+
 test('quản trị viên xem được toàn bộ', async () => {
   await allowed(get('bookings', 'adm'), 'mọi đơn');
   await allowed(get('payments', 'adm'), 'mọi phiếu thu');

@@ -251,6 +251,17 @@ test('cổng Gemini: chỉ người đã đăng nhập, đúng trang, đúng mod
   assert.equal((await ask({ origin: 'https://ke-xau' })).status, 403);
   assert.equal((await ask({ model: '../x' })).status, 400);
   assert.equal((await ask({}, { ...settings, GEMINI_API_KEY: undefined })).status, 503);
+  // GET: danh sách model cho trang quản trị, cùng điều kiện đăng nhập và đúng trang
+  const list = (over = {}) => geminiProxy(new Request('https://x/gemini', {
+    headers: { Origin: over.origin ?? 'https://app.thu', Authorization: `Bearer ${over.token ?? 'tot'}` },
+  }), settings, http, () => NOW);
+  const models = await list();
+  assert.equal(models.status, 200);
+  assert.ok(calls.at(-1).url.endsWith('/v1beta/models?pageSize=1000'));
+  assert.equal(calls.at(-1).init.headers['x-goog-api-key'], 'khoa-gemini');
+  assert.ok(!(await models.text()).includes('khoa-gemini'));
+  assert.equal((await list({ token: 'xau' })).status, 401);
+  assert.equal((await list({ origin: 'https://ke-xau' })).status, 403);
   for (let i = 0; i < 40; i++) await ask();
   assert.equal((await ask()).status, 429);
 });

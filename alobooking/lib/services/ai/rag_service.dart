@@ -53,6 +53,15 @@ class RagIntent {
   bool goldenHour = false; // hỏi giá khung giờ vàng / cao điểm
   final Set<String> topics = {}; // cancel, fixed, payment, promo, guide, weather, contact
 
+  /// Phạm vi câu hỏi: 'venue' (về sân, đặt sân trên AloBooking), 'greeting' (chào, cảm ơn, hỏi trợ lý làm được gì)
+  /// hoặc 'off_topic' (chuyện khác: trợ lý từ chối, không tìm sân, không gọi Gemini để trả lời).
+  String scope = 'venue';
+
+  /// Câu hỏi có chữ chỉ rõ chuyện sân hoặc đặt sân ("sân", "đặt lịch", "thanh toán"...): Gemini không được xếp nó là lạc đề.
+  bool venueSignal = false;
+
+  bool get offTopic => scope == 'off_topic';
+
   RagIntent(this.date);
 
   bool get wantsVenues =>
@@ -354,6 +363,9 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     final it = RagIntent(DateTime(now.year, now.month, now.day));
 
     _fillSlots(it, query);
+    _classifyScope(it, query, hasHistory: history.isNotEmpty);
+    // Câu chào hỏi hoặc lạc đề: không kế thừa gì từ các lượt trước, để không tìm sân cho câu không hỏi về sân
+    if (it.scope != 'venue') return it;
 
     // Câu hỏi nối tiếp ("còn quận Cầu Giấy thì sao?"): kế thừa môn/quận từ các lượt trước
     for (final h in history.reversed.take(4)) {
@@ -367,6 +379,82 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
       if (it.sport != null && it.district != null) break;
     }
     return it;
+  }
+
+  // ───────────────────────── Phạm vi câu hỏi ─────────────────────────
+
+  static final _accented = RegExp(r'[àáảãạâầấẩẫậăằắẳẵặèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]');
+
+  /// Chữ chỉ việc đặt sân hay dịch vụ của sân (câu đã bỏ dấu).
+  static final _venueWords = RegExp(r'\b(dat san|dat lich|dat cho|dat truoc|book|booking|thue san|gia thue|tien thue|cum san|san con|'
+      r'chu san|con cho|cho trong|gio trong|con trong|o trong|khung gio|ca gio|chon gio|mo cua|dong cua|alobooking)\b');
+
+  /// Chính sách, thanh toán, liên hệ, dự đoán của AloBooking, viết đủ rõ để không lẫn với chuyện khác.
+  static final _serviceTopics = RegExp(r'thanh toan|chuyen khoan|vietqr|\bqr\b|dat coc|khuyen mai|giam gia|uu dai|voucher|happy hour|'
+      r'hotline|zalo|so dien thoai|\bsdt\b|lien he|tong dai|cach dat|dat nhu the nao|doi lich|doi gio|doi ca|hoan tien|hoan coc|'
+      r'lich co dinh|dat co dinh|co dinh theo thang|\bhuy (san|lich|dat)\b|du doan|dong khach|vang khach|(ty|ti) le (huy|dat)');
+
+  /// Dấu hiệu câu hỏi chuyện khác dù có nhắc môn thể thao hay quận ("bóng đá hôm nay ai thắng", "quán cà phê ở Cầu Giấy").
+  static final _offTopicWords = RegExp(r'\b(ai thang|ket qua|ty so|lich thi dau|cau thu|doi tuyen|world cup|ngoai hang anh|'
+      r'champions league|sea games|olympic|luat choi|cach choi|ky thuat|chien thuat|giam can|an gi|mon an|nau an|cong thuc|'
+      r'ca phe|quan an|nha hang|khach san|truong hoc|benh vien|bai tap|giai toan|lap trinh|viet code|tieng anh|dich sang|'
+      r'bai hat|nghe nhac|xem phim|bo phim|truyen cuoi|ke chuyen|lam tho|chinh tri|chu tich|thu tuong|tong thong|gia vang|'
+      r'gia xang|ty gia|chung khoan|bitcoin|xo so|nguoi yeu)\b');
+
+  static final _greetingWords = RegExp(r'^(xin )?chao\b|^(hello|hi|hey|alo)\b|cam on|thank|'
+      r'\bban (la ai|ten (la )?gi|lam (duoc )?gi|giup (duoc )?gi)\b|^(ok|oke|okay|vang|da)\b');
+
+  /// Có nhắc "sân" theo nghĩa sân thể thao. Câu gõ có dấu thì xét đúng chữ "sân", tránh "sản", "sạn", "sẵn";
+  /// câu gõ không dấu thì bỏ các cụm hay gặp như "san bay", "khach san", "san pham".
+  static bool _mentionsCourt(String typed, String q) {
+    if (_accented.hasMatch(typed)) {
+      return RegExp(r'(^|[^\p{L}])sân(?![\p{L}])(?! (bay|khấu|golf))', unicode: true).hasMatch(typed);
+    }
+    return RegExp(r'\bsan\b').hasMatch(q) &&
+        !RegExp(r'\b(san bay|khach san|san pham|san xuat|san khau|san sang|tai san|bat dong san|hai san|dac san|san golf)\b').hasMatch(q);
+  }
+
+  /// Hỏi giá thật, không phải "gia đình", "tham gia", "quốc gia".
+  static bool _asksPrice(String typed, String q) {
+    if (RegExp(r'bao nhieu tien|het bao nhieu|chi phi|tien san|trung binh|binh quan|mat bang').hasMatch(q)) return true;
+    if (_accented.hasMatch(typed)) return typed.contains('giá');
+    return RegExp(r'\bgia\b').hasMatch(q) && !RegExp(r'gia (dinh|vi|su|tri|han|dung|cam|toc)|tham gia|quoc gia|dai gia').hasMatch(q);
+  }
+
+  /// Xếp câu hỏi vào 'venue', 'greeting' hoặc 'off_topic' bằng luật (dùng khi không gọi được Gemini,
+  /// và để Gemini không từ chối câu hỏi có chữ rõ về sân).
+  static void _classifyScope(RagIntent it, String raw, {required bool hasHistory}) {
+    final q = RagText.norm(raw);
+    final typed = raw.toLowerCase();
+    it.venueSignal = it.namedVenue != null || _mentionsCourt(typed, q) || _venueWords.hasMatch(q) || _serviceTopics.hasMatch(q);
+    if (it.venueSignal) {
+      it.scope = 'venue';
+      return;
+    }
+    if (_offTopicWords.hasMatch(q)) {
+      it.scope = 'off_topic';
+      return;
+    }
+    // "mua" vừa là "mưa" vừa là "mua"; "trong nhà" không chắc là hỏi sân có mái che
+    final weather = q.contains('thoi tiet') || (_accented.hasMatch(typed) ? RegExp('mưa|nắng|nóng|nồm').hasMatch(typed) : it.topics.contains('weather'));
+    final anchored = it.sport != null ||
+        it.district != null ||
+        it.unknownArea != null ||
+        it.maxPricePerHour != null ||
+        it.goldenHour ||
+        it.topics.contains('forecast') ||
+        weather ||
+        it.amenities.any((a) => a != 'mai_che') ||
+        q.contains('mai che') ||
+        (it.wantsStats && _asksPrice(typed, q));
+    // "rẻ hơn thì sao", "tối mai thì sao": chỉ có nghĩa khi đang nói chuyện về sân
+    final followUp = hasHistory &&
+        (it.cheapest || it.topRated || it.nearest || it.hour != null || it.dateExplicit || RegExp(r'\bthi sao\b|\bthe con\b|\bvay con\b|^con\b').hasMatch(q));
+    if (anchored || followUp) {
+      it.scope = 'venue';
+    } else {
+      it.scope = _greetingWords.hasMatch(q) ? 'greeting' : 'off_topic';
+    }
   }
 
   /// Cách viết tắt tên quận hay gặp khi nhắn tin.
@@ -607,6 +695,10 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     if (it.namedVenue != null) {
       it.unknownArea = null;
     }
+
+    // Gemini hiểu câu lạc đề tốt hơn luật, nhưng câu có chữ rõ về sân thì không để nó từ chối
+    final scope = s('scope');
+    if (scope != null && const {'venue', 'greeting', 'off_topic'}.contains(scope) && !it.venueSignal) it.scope = scope;
   }
 
   static Future<RagRetrievalResult> retrieve(
@@ -618,6 +710,17 @@ Giá mỗi sân ghi dạng "giá giờ thường - giá giờ vàng": ca giờ v
     await ensureLoaded();
     final intent = parseIntent(query, history: history);
     if (llmIntent != null) applyLlmIntent(intent, llmIntent);
+    // Chào hỏi hoặc lạc đề: không tìm sân, không dựng ngữ cảnh; GeminiService trả lời bằng câu soạn sẵn
+    if (intent.scope != 'venue') {
+      return RagRetrievalResult(
+        query: query,
+        intent: intent,
+        chunks: const [],
+        matchedVenues: const [],
+        augmentedPromptText: '',
+        totalVenues: _venues.length,
+      );
+    }
 
     // 1. Tìm sân bằng bộ lọc có cấu trúc
     List<Venue> venues = [];

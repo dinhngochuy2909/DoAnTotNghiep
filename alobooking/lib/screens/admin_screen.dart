@@ -12,6 +12,7 @@ import 'login_screen.dart';
 import '../widgets/venue_image_view.dart';
 import 'package:flutter/services.dart';
 import '../widgets/admin_ui.dart';
+import '../widgets/admin_chatbot_panel.dart';
 import '../services/admin_stats.dart';
 import '../services/booking_slots.dart';
 import '../services/booking_approval.dart';
@@ -116,7 +117,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedNavIndex = (widget.initialTabIndex >= 0 && widget.initialTabIndex < 6)
+    _selectedNavIndex = (widget.initialTabIndex >= 0 && widget.initialTabIndex < 7)
         ? widget.initialTabIndex
         : 0;
     _venues = List.from(widget.initialVenues);
@@ -269,7 +270,7 @@ class _AdminScreenState extends State<AdminScreen> {
   // ==========================================
   // KHUNG TRANG QUẢN TRỊ (sidebar + thanh trên), tự thu gọn theo độ rộng
   // ==========================================
-  static const _tabTitles = ['Tổng quan', 'Quản lý sân', 'Đơn đặt sân', 'Khách hàng', 'Thanh toán', 'Tin tức'];
+  static const _tabTitles = ['Tổng quan', 'Quản lý sân', 'Đơn đặt sân', 'Khách hàng', 'Thanh toán', 'Tin tức', 'Trợ lý AI'];
   static const _tabSubtitles = [
     'Doanh thu, đơn đặt sân và dự báo nhu cầu từ dữ liệu thực',
     'Duyệt sân, cập nhật thông tin và bảng giá',
@@ -277,6 +278,7 @@ class _AdminScreenState extends State<AdminScreen> {
     'Hồ sơ khách hàng và hạng thành viên',
     'Giao dịch và đối soát thanh toán',
     'Đăng ưu đãi, sự kiện và thông báo hiện trong mục Khám phá của khách',
+    'Chọn mô hình Gemini và cách chatbot trả lời khách',
   ];
 
   @override

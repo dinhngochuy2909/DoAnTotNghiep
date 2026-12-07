@@ -15,7 +15,7 @@ Cứ 5 phút (`crons` trong `wrangler.toml`), máy nhận tìm đơn khách đ�
 
 ## Cổng gọi Gemini
 
-Đường dẫn `/gemini` gọi Gemini thay cho trình duyệt để khóa không nằm trong bản web: chỉ nhận người đã đăng nhập, tối đa 30 câu mỗi 10 phút một người. Muốn bật:
+Đường dẫn `/gemini` gọi Gemini thay cho trình duyệt để khóa không nằm trong bản web: chỉ nhận người đã đăng nhập, tối đa 30 yêu cầu mỗi 10 phút một người. `POST /gemini?model=...` hỏi một model; `GET /gemini` trả danh sách model cho mục "Trợ lý AI" của trang quản trị. Muốn bật:
 
 ```
 wrangler secret put GEMINI_API_KEY      # khóa Gemini mới, chỉ lưu ở Cloudflare

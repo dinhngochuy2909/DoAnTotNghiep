@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/contact.dart';
 import '../models/venue.dart';
 import '../widgets/venue_image_view.dart';
+import '../services/ai/chatbot_config.dart';
 import '../services/ai/gemini_service.dart';
 import '../services/ai/rag_service.dart';
 import '../services/weather/weather_service.dart';
@@ -87,10 +88,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
         FirestoreService.getSlots(),
         WeatherService.getCurrentWeather(),
         RagService.ensureLoaded(force: true),
+        ChatbotConfig.load(),
       ]);
 
       final bookings = results[0] as List<BookingItem>;
       final weather = results[1] as WeatherData;
+      // Model và cách trả lời do quản trị viên đặt; đọc lỗi thì giữ cấu hình đang có
+      GeminiService.config = results[3] as ChatbotConfig? ?? GeminiService.config;
 
       _cachedContext = _buildContext(bookings, weather);
       _contextLoaded = true;

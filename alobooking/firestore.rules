@@ -180,5 +180,11 @@ service cloud.firestore {
       allow update: if signedIn() && (resource.data.userId == uid() || isAdmin()) && changed().hasOnly(['isRead']);
       allow delete: if isAdmin();
     }
+
+    // Cấu hình trợ lý AI (không chứa khóa): chatbot của khách cần đọc, chỉ quản trị viên được sửa
+    match /settings/chatbot {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
   }
 }
