@@ -88,19 +88,19 @@
       font-family: inherit;
     }
     .city-btn.active {
-      background: #0f172a;
+      background: #075985;
       color: #ffffff;
     }
     
-    /* Prominent GPS button with text */
+    /* Nút định vị GPS */
     .locate-pill-btn {
       position: absolute;
       bottom: 20px;
       right: 12px;
       z-index: 999;
-      background: linear-gradient(135deg, #0369a1, #0284c7);
-      color: #ffffff;
-      border: 1px solid rgba(255,255,255,0.3);
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
       border-radius: 24px;
       padding: 8px 14px;
       font-size: 12px;
@@ -109,14 +109,12 @@
       align-items: center;
       gap: 7px;
       cursor: pointer;
-      box-shadow: 0 4px 18px rgba(21, 128, 61, 0.45);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
       font-family: inherit;
       transition: all 0.2s ease;
     }
     .locate-pill-btn:hover {
-      background: linear-gradient(135deg, #075985, #0369a1);
-      transform: translateY(-2px);
-      box-shadow: 0 6px 22px rgba(21, 128, 61, 0.55);
+      background: #f0f9ff;
     }
     .locate-pill-btn:active {
       transform: translateY(0);
@@ -124,19 +122,7 @@
     .locate-pill-btn svg {
       width: 17px;
       height: 17px;
-      fill: #ffffff;
-    }
-    .locate-pulse {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #38bdf8;
-      animation: pulse-ring 1.3s infinite;
-    }
-    @keyframes pulse-ring {
-      0% { transform: scale(0.9); opacity: 0.9; }
-      50% { transform: scale(1.4); opacity: 1; box-shadow: 0 0 8px #38bdf8; }
-      100% { transform: scale(0.9); opacity: 0.9; }
+      fill: #075985;
     }
     
     .venue-count-badge {
@@ -196,8 +182,8 @@
     .iw-hours { font-size: 11px; color: #0284c7; font-weight: 600; margin-bottom: 8px; }
     .iw-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 8px; gap: 8px; }
     .iw-price { font-size: 12px; font-weight: 800; color: #0284c7; }
-    .iw-book-btn { background: #0284c7; color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
-    .iw-book-btn:hover { background: #0369a1; }
+    .iw-book-btn { background: #f59e0b; color: #0f172a; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .iw-book-btn:hover { background: #d97706; }
   </style>
 </head>
 <body>
@@ -205,12 +191,12 @@
 
   <div class="map-controls-top">
     <div class="chip-bar">
-      <button class="filter-chip active" id="chip_all" onclick="filterSport('all')">🏆 Tất cả</button>
-      <button class="filter-chip" id="chip_badminton" onclick="filterSport('badminton')">🏸 Cầu lông</button>
-      <button class="filter-chip" id="chip_pickleball" onclick="filterSport('pickleball')">🏓 Pickleball</button>
-      <button class="filter-chip" id="chip_football" onclick="filterSport('football')">⚽ Bóng đá</button>
-      <button class="filter-chip" id="chip_tennis" onclick="filterSport('tennis')">🎾 Tennis</button>
-      <button class="filter-chip" id="chip_basketball" onclick="filterSport('basketball')">🏀 Bóng rổ</button>
+      <button class="filter-chip active" id="chip_all" onclick="filterSport('all')">Tất cả</button>
+      <button class="filter-chip" id="chip_badminton" onclick="filterSport('badminton')">Cầu lông</button>
+      <button class="filter-chip" id="chip_pickleball" onclick="filterSport('pickleball')">Pickleball</button>
+      <button class="filter-chip" id="chip_football" onclick="filterSport('football')">Bóng đá</button>
+      <button class="filter-chip" id="chip_tennis" onclick="filterSport('tennis')">Tennis</button>
+      <button class="filter-chip" id="chip_basketball" onclick="filterSport('basketball')">Bóng rổ</button>
     </div>
 
     <div class="city-toggle">
@@ -220,7 +206,6 @@
   </div>
 
   <button class="locate-pill-btn" onclick="locateUser()" title="Xác định vị trí GPS của bạn">
-    <span class="locate-pulse"></span>
     <svg viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
     <span>Vị trí của tôi</span>
   </button>
@@ -235,6 +220,11 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
   <script>
+    // Trong ứng dụng đã có chip lọc môn cạnh bản đồ, ẩn thanh chip của trang; mở tab riêng thì vẫn hiện
+    if (window.parent && window.parent !== window) {
+      document.querySelector('.chip-bar').style.display = 'none';
+    }
+
     // Danh sách sân do ứng dụng gửi sang (tin nhắn SET_VENUES) hoặc đọc từ localStorage khi mở bản đồ ở tab riêng.
     // Không còn danh sách cố định: trước đây bản đồ chỉ hiện đúng 70 sân mẫu cũ dù ứng dụng có hàng trăm sân.
     var venuesData = loadVenuesFromStorage();
@@ -283,11 +273,11 @@
     };
 
     var SPORT_NAMES = {
-      badminton: '🏸 Cầu lông',
-      pickleball: '🏓 Pickleball',
-      football: '⚽ Bóng đá',
-      tennis: '🎾 Tennis',
-      basketball: '🏀 Bóng rổ'
+      badminton: 'Cầu lông',
+      pickleball: 'Pickleball',
+      football: 'Bóng đá',
+      tennis: 'Tennis',
+      basketball: 'Bóng rổ'
     };
 
     // Sport vector logos rendered directly inside the pin badge!
@@ -360,7 +350,7 @@
       if (currentUserPos) {
         var d = getDistanceFromLatLonInKm(currentUserPos.lat, currentUserPos.lng, v.lat, v.lng);
         var dStr = d < 1.0 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km';
-        distHtml = '<div class="iw-dist">📍 Cách bạn: ' + dStr + '</div>';
+        distHtml = '<div class="iw-dist">Cách bạn: ' + dStr + '</div>';
       }
 
       return '<div class="iw-card">' +
@@ -372,8 +362,8 @@
         '<div class="iw-content">' +
           '<div class="iw-title">' + esc(v.name) + '</div>' +
           distHtml +
-          '<div class="iw-addr">📌 ' + esc(v.address || v.district || 'Hà Nội') + '</div>' +
-          '<div class="iw-hours">⏰ ' + esc(v.hours || '06:00 - 23:00') + '</div>' +
+          '<div class="iw-addr">' + esc(v.address || v.district || 'Hà Nội') + '</div>' +
+          '<div class="iw-hours">Giờ mở: ' + esc(v.hours || '06:00 - 23:00') + '</div>' +
           '<div class="iw-footer">' +
             '<div class="iw-price">' + esc(v.price || 'Liên hệ') + '</div>' +
             '<button class="iw-book-btn" onclick="bookVenue(' + Number(v.id) + ')">Đặt sân</button>' +
@@ -530,7 +520,7 @@
             if (window.userCircle) map.removeLayer(window.userCircle);
             window.userCircle = L.circle([lat, lng], { radius: Math.min(accuracy, 250), color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.15, weight: 1.5 }).addTo(map);
             window.userMarker = L.circleMarker([lat, lng], { radius: 9, fillColor: '#2563eb', color: '#fff', weight: 3.5, fillOpacity: 1 }).addTo(map);
-            window.userMarker.bindPopup('<div style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e293b;">📍 Vị trí hiện tại của bạn</div>').openPopup();
+            window.userMarker.bindPopup('<div style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e293b;">Vị trí hiện tại của bạn</div>').openPopup();
           }
 
           // Calculate closest venue
@@ -547,9 +537,9 @@
 
           var dStr = minD < 1.0 ? Math.round(minD * 1000) + 'm' : minD.toFixed(1) + 'km';
           if (closest) {
-            badge.textContent = '📍 Gần nhất: ' + closest.name + ' (' + dStr + ')';
+            badge.textContent = 'Gần nhất: ' + closest.name + ' (' + dStr + ')';
           } else {
-            badge.textContent = '📍 Đã xác định vị trí của bạn';
+            badge.textContent = 'Đã xác định vị trí của bạn';
           }
 
           notifyParent('USER_LOCATED', { lat: lat, lng: lng, accuracy: accuracy });

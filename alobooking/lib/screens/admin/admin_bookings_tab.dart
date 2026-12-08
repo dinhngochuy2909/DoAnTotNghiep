@@ -37,7 +37,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('${_bookings.length}', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('${_bookings.length}', style: const TextStyle(color: AdminUi.text, fontSize: 22, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Tất cả lịch đặt trên hệ thống', style: TextStyle(color: AdminUi.info, fontSize: 11)),
                     ],
@@ -64,7 +64,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('$pendingCount', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('$pendingCount', style: const TextStyle(color: AdminUi.text, fontSize: 22, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Cần xử lý ngay', style: TextStyle(color: AdminUi.warn, fontSize: 11, fontWeight: FontWeight.w600)),
                     ],
@@ -91,7 +91,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('$confirmedCount', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('$confirmedCount', style: const TextStyle(color: AdminUi.text, fontSize: 22, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Lịch thi đấu sẵn sàng', style: TextStyle(color: AdminUi.success, fontSize: 11)),
                     ],
@@ -105,7 +105,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                   decoration: BoxDecoration(
                     color: AdminUi.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AdminUi.violet.withValues(alpha: 0.25)),
+                    border: Border.all(color: AdminUi.muted.withValues(alpha: 0.25)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,13 +114,13 @@ extension _AdminBookingsTab on _AdminScreenState {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Flexible(child: Text('Đã Hoàn Thành', style: TextStyle(color: AdminUi.muted, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                          Icon(Icons.task_alt, color: AdminUi.violet, size: 18),
+                          Icon(Icons.task_alt, color: AdminUi.muted, size: 18),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('$completedCount', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('$completedCount', style: const TextStyle(color: AdminUi.text, fontSize: 22, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
-                      const Text('Đã chơi xong & thu tiền', style: TextStyle(color: AdminUi.violet, fontSize: 11)),
+                      const Text('Đã chơi xong & thu tiền', style: TextStyle(color: AdminUi.muted, fontSize: 11)),
                     ],
                   ),
                 ),
@@ -156,7 +156,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                             Expanded(
                               child: TextField(
                                 onChanged: (val) => setState(() => _searchBookingQuery = val),
-                                style: const TextStyle(color: Colors.white, fontSize: 13),
+                                style: const TextStyle(color: AdminUi.text, fontSize: 13),
                                 decoration: const InputDecoration(
                                   hintText: 'Tìm theo mã đơn (BK-...), tên khách, SĐT, tên sân...',
                                   hintStyle: TextStyle(color: AdminUi.faint, fontSize: 13),
@@ -244,7 +244,7 @@ extension _AdminBookingsTab on _AdminScreenState {
   Widget _buildBookingItemCard(BookingItem b) {
     Color statusColor = AdminUi.warn;
     if (b.status == 'Đã xác nhận') statusColor = AdminUi.success;
-    if (b.status == 'Hoàn thành') statusColor = AdminUi.violet;
+    if (b.status == 'Hoàn thành') statusColor = AdminUi.muted;
     if (b.status == 'Đã hủy') statusColor = AdminUi.danger;
 
     return Container(
@@ -266,7 +266,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                   Text(
                     b.id,
                     style: const TextStyle(
-                        color: AdminUi.violet, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                        color: AdminUi.info, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -295,7 +295,7 @@ extension _AdminBookingsTab on _AdminScreenState {
               const Icon(Icons.person, color: AdminUi.muted, size: 14),
               const SizedBox(width: 4),
               Text(b.customer,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                  style: const TextStyle(color: AdminUi.text, fontWeight: FontWeight.w600, fontSize: 13)),
               const SizedBox(width: 12),
               const Icon(Icons.phone, color: AdminUi.muted, size: 14),
               const SizedBox(width: 4),
@@ -396,7 +396,7 @@ extension _AdminBookingsTab on _AdminScreenState {
                     if (b.status == 'Đã xác nhận')
                       IconButton(
                         key: ValueKey('admin-booking-complete-${b.id}'),
-                        icon: const Icon(Icons.done_all, color: AdminUi.violet, size: 22),
+                        icon: const Icon(Icons.done_all, color: AdminUi.info, size: 22),
                         tooltip: 'Đánh dấu hoàn thành',
                         onPressed: () async {
                           final ok = await FirestoreService.updateBookingStatus(b.id, 'Hoàn thành');
@@ -433,7 +433,7 @@ extension _AdminBookingsTab on _AdminScreenState {
       builder: (ctx) => AlertDialog(
         backgroundColor: AdminUi.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Đặt Sân Hộ Khách (đã nhận chuyển khoản)', style: TextStyle(color: Colors.white, fontSize: 16)),
+        title: const Text('Đặt Sân Hộ Khách (đã nhận chuyển khoản)', style: TextStyle(color: AdminUi.text, fontSize: 16)),
         content: SizedBox(
           width: 400,
           child: Column(
@@ -505,7 +505,7 @@ extension _AdminBookingsTab on _AdminScreenState {
               Navigator.pop(ctx);
               _showToast('Đã tạo đơn đặt sân tại quầy $bookingId thành công!');
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AdminUi.accent),
+            style: ElevatedButton.styleFrom(backgroundColor: AdminUi.accent, foregroundColor: Colors.white),
             child: const Text('Xác Nhận Đặt'),
           ),
         ],

@@ -2,19 +2,39 @@
 part of '../explore_screen.dart';
 
 extension _ExploreDiscover on _ExploreScreenState {
-  /// Khối "Lên kế hoạch ra sân": đồng hồ giờ vàng hôm nay và (khi có thời tiết thật) lịch 7 ngày.
-  Widget _planSection() {
+  /// Giờ vàng hôm nay và (khi có thời tiết thật) lịch 7 ngày: màn rộng đặt hai thẻ cạnh nhau.
+  Widget _planSection(bool wide) {
     final week = _weekStrip();
+    Widget card(Widget child) => Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: wide && week != null ? 284 : 0),
+      padding: const EdgeInsets.all(18),
+      decoration: _cardDecoration(),
+      child: child,
+    );
+    if (wide) {
+      return Padding(
+        key: const ValueKey('news-plan'),
+        padding: const EdgeInsets.only(top: 2),
+        child: week == null
+            ? card(_goldenCard())
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: card(_goldenCard())),
+                  const SizedBox(width: 16),
+                  Expanded(child: card(week)),
+                ],
+              ),
+      );
+    }
     return Column(
       key: const ValueKey('news-plan'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('Lên kế hoạch ra sân', icon: Icons.event_available_outlined),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: _cardDecoration(),
-          child: Column(
+        _sectionTitle('Lên kế hoạch ra sân'),
+        card(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _goldenCard(),
@@ -63,9 +83,9 @@ extension _ExploreDiscover on _ExploreScreenState {
                   const Text(
                     'Giờ vàng hôm nay',
                     style: TextStyle(
-                      color: _ExploreScreenState._grey,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      color: _ExploreScreenState._ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -73,9 +93,9 @@ extension _ExploreDiscover on _ExploreScreenState {
                     ExploreHighlights.goldenMessage(g),
                     key: const ValueKey('news-golden-message'),
                     style: const TextStyle(
-                      color: _ExploreScreenState._ink,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDeep,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                       height: 1.3,
                     ),
                   ),
@@ -168,8 +188,8 @@ extension _ExploreDiscover on _ExploreScreenState {
           'Ca giờ vàng ${BookingSlots.goldenLabel} có giá cao hơn một chút so với giờ thường.',
           style: const TextStyle(color: _ExploreScreenState._grey, fontSize: 12.5, height: 1.4),
         ),
-        const SizedBox(height: 8),
-        TextButton.icon(
+        const SizedBox(height: 12),
+        FilledButton.icon(
           key: const ValueKey('news-golden-find'),
           onPressed: () => Navigator.push(
             context,
@@ -178,21 +198,15 @@ extension _ExploreDiscover on _ExploreScreenState {
             ),
           ),
           icon: const Icon(Icons.search_rounded, size: 18),
-          label: const Text(
-            'Tìm sân còn trống',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          style: TextButton.styleFrom(
-            foregroundColor: _ExploreScreenState._green,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-          ),
+          label: const Text('Tìm sân còn trống'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep),
         ),
       ],
     );
   }
 
   /// Ô "Khám phá theo môn": ảnh minh họa, số địa điểm thật của môn đó; bấm mở màn tìm sân với môn đã chọn.
-  Widget _sportTiles() {
+  Widget _sportTiles(bool wide) {
     final counts = ExploreHighlights.countBySport(widget.venues);
     if (counts.values.every((n) => n == 0)) return const SizedBox.shrink();
     const sports = [
@@ -202,18 +216,7 @@ extension _ExploreDiscover on _ExploreScreenState {
       ('football', 'Bóng đá', 20),
       ('basketball', 'Bóng rổ', 24),
     ];
-    return Column(
-      key: const ValueKey('news-sports'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _heading('Khám phá theo môn', icon: Icons.sports_tennis_outlined),
-        SizedBox(
-          height: 172,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: sports.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, i) {
+    Widget tile(int i) {
               final (type, name, photo) = sports[i];
               final n = counts[type] ?? 0;
               return InkWell(
@@ -229,7 +232,7 @@ extension _ExploreDiscover on _ExploreScreenState {
                   ),
                 ),
                 child: Container(
-                  width: 138,
+                  width: wide ? null : 138,
                   clipBehavior: Clip.antiAlias,
                   decoration: _cardDecoration().copyWith(
                     borderRadius: BorderRadius.circular(16),
@@ -291,8 +294,31 @@ extension _ExploreDiscover on _ExploreScreenState {
                   ),
                 ),
               );
-            },
-          ),
+    }
+
+    return Column(
+      key: const ValueKey('news-sports'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('Khám phá theo môn'),
+        SizedBox(
+          height: wide ? 134 : 172,
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < sports.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(child: tile(i)),
+                    ],
+                  ],
+                )
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: sports.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) => tile(i),
+                ),
         ),
         const SizedBox(height: 6),
       ],
@@ -301,7 +327,7 @@ extension _ExploreDiscover on _ExploreScreenState {
 
   /// Dải "Khám phá theo khu vực": các quận/huyện nhiều sân nhất. Mỗi thẻ dùng ảnh minh họa của môn chiếm nhiều nhất
   /// trong khu vực đó (không phải ảnh thật của khu vực nên có nhãn "Ảnh minh họa"); bấm vào để xem các sân ở đó.
-  Widget _districtTiles() {
+  Widget _districtTiles(bool wide) {
     final list = ExploreHighlights.topDistricts(widget.venues);
     if (list.isEmpty) return const SizedBox.shrink();
     const sportNames = {
@@ -311,11 +337,86 @@ extension _ExploreDiscover on _ExploreScreenState {
       'tennis': 'Tennis',
       'basketball': 'Bóng rổ',
     };
+    void openDistrict(String name) => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VenueFinderScreen(venues: widget.venues, initialDistrict: name),
+      ),
+    );
+
+    if (wide) {
+      return Column(
+        key: const ValueKey('news-districts'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Khám phá theo khu vực'),
+          LayoutBuilder(
+            builder: (_, constraints) {
+              const gap = 10.0;
+              final columns = ((constraints.maxWidth + gap) / 150).floor().clamp(1, list.length);
+              final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final d in list)
+                    SizedBox(
+                      width: width > 220 ? 220 : width,
+                      child: Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          side: const BorderSide(color: _ExploreScreenState._line),
+                        ),
+                        child: InkWell(
+                          key: ValueKey('news-district-${d.name}'),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          onTap: () => openDistrict(d.name),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _ExploreScreenState._ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  '${d.count} địa điểm',
+                                  style: const TextStyle(color: _ExploreScreenState._grey, fontSize: 12),
+                                ),
+                                Text(
+                                  'Nhiều nhất: ${sportNames[d.topSport] ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: AppColors.primaryDark, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+      );
+    }
+
     return Column(
       key: const ValueKey('news-districts'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('Khám phá theo khu vực', icon: Icons.location_city_outlined),
+        _sectionTitle('Khám phá theo khu vực'),
         SizedBox(
           height: 132,
           child: ListView.separated(
@@ -331,15 +432,7 @@ extension _ExploreDiscover on _ExploreScreenState {
               return InkWell(
                 key: ValueKey('news-district-${d.name}'),
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => VenueFinderScreen(
-                      venues: widget.venues,
-                      initialDistrict: d.name,
-                    ),
-                  ),
-                ),
+                onTap: () => openDistrict(d.name),
                 child: Container(
                   width: 170,
                   clipBehavior: Clip.antiAlias,
@@ -433,7 +526,7 @@ extension _ExploreDiscover on _ExploreScreenState {
       key: const ValueKey('news-featured'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('Sân nổi bật', icon: Icons.local_fire_department_outlined),
+        _sectionTitle('Sân nổi bật'),
         SizedBox(
           height: 228,
           child: ListView.separated(
@@ -588,15 +681,15 @@ extension _ExploreDiscover on _ExploreScreenState {
   }
 
   /// Dải số liệu tổng quan, đếm từ dữ liệu thật (không có số nào nhập tay).
-  Widget _stats() {
+  Widget _stats(bool wide) {
     final st = NewsFeed.stats(widget.venues, _reviews);
     if (st.places == 0) return const SizedBox.shrink();
     Widget tile(String key, IconData icon, Color color, int n, String label) =>
         Container(
           key: ValueKey(key),
-          width: 156,
+          width: wide ? null : 156,
           height: 80,
-          margin: const EdgeInsets.only(right: 10),
+          margin: wide ? null : const EdgeInsets.only(right: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -654,47 +747,34 @@ extension _ExploreDiscover on _ExploreScreenState {
           ),
         );
 
+    final tiles = [
+      tile('news-stat-places', Icons.stadium_outlined, _ExploreScreenState._green, st.places, 'Địa điểm sân'),
+      tile('news-stat-areas', Icons.map_outlined, const Color(0xFF2563EB), st.districts, 'Khu vực có sân'),
+      tile('news-stat-sports', Icons.sports_tennis_rounded, const Color(0xFFEA580C), st.sports, 'Môn thể thao'),
+      tile('news-stat-reviews', Icons.star_rounded, const Color(0xFFD97706), st.reviews, 'Đánh giá của khách'),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('AloBooking trong số liệu', icon: Icons.insights_outlined),
-        SingleChildScrollView(
-          key: const ValueKey('news-stats'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
+        _sectionTitle('AloBooking trong số liệu'),
+        if (wide)
+          Row(
+            key: const ValueKey('news-stats'),
             children: [
-              tile(
-                'news-stat-places',
-                Icons.stadium_outlined,
-                _ExploreScreenState._green,
-                st.places,
-                'Địa điểm sân',
-              ),
-              tile(
-                'news-stat-areas',
-                Icons.map_outlined,
-                const Color(0xFF2563EB),
-                st.districts,
-                'Khu vực có sân',
-              ),
-              tile(
-                'news-stat-sports',
-                Icons.sports_tennis_rounded,
-                const Color(0xFFEA580C),
-                st.sports,
-                'Môn thể thao',
-              ),
-              tile(
-                'news-stat-reviews',
-                Icons.star_rounded,
-                const Color(0xFFD97706),
-                st.reviews,
-                'Đánh giá của khách',
-              ),
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(child: tiles[i]),
+              ],
             ],
+          )
+        else
+          SingleChildScrollView(
+            key: const ValueKey('news-stats'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: tiles),
           ),
-        ),
         const SizedBox(height: 6),
       ],
     );

@@ -7,8 +7,11 @@ import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../services/booking_slots.dart';
 import '../services/payment_config.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
 import '../widgets/payment_status_panel.dart';
 import '../widgets/booking_bottom_sheet.dart';
+import '../widgets/venue_image_view.dart';
 import 'booked_screen.dart';
 import 'home_screen.dart';
 import 'chatbot_screen.dart';
@@ -17,50 +20,31 @@ import '../services/log.dart';
 part 'booking/booking_confirm.dart';
 part 'booking/booking_header.dart';
 part 'booking/booking_grid.dart';
+part 'booking/booking_payment.dart';
 
-/// Bảng màu nền đen của màn đặt lịch trực quan.
+/// Màu riêng của bảng giờ; còn lại dùng [AppColors] như toàn ứng dụng.
 class _Vb {
-  static const bg = Color(0xFF0A0A0B); // nền màn hình
-  static const surface = Color(0xFF121214); // thanh, khung, ô trống
-  static const surface2 = Color(0xFF1A1A1D); // hộp thoại, bảng xác nhận
-  static const field = Color(0xFF242428); // dòng/ô nổi trên hộp thoại
-  static const header = Color(0xFF17212B); // hàng và cột tiêu đề của bảng giờ
-  static const border = Color(0xFF2C2C31);
-  static const text = Color(0xFFF4F4F5);
-  static const textDim = Color(0xFFA1A1AA);
-  static const accent = Color(0xFF38BDF8); // xanh lá sáng
-  static const selected = Color(0xFF075985); // ô đang chọn
-  static const booked = Color(0xFFB91C1C); // ô đã đặt
-  static const locked = Color(0xFF3F3F46); // ô giờ đã qua
-  static const gold = Color(0xFFFACC15);
-  static const warn = Color(0xFFFBBF24);
+  static const golden = Color(0xFFFFFBEB); // ô trống trong giờ vàng
+  static const goldenEdge = Color(0xFFFDE68A);
+  static const goldenText = Color(0xFFB45309);
+  static const bookedStripe = Color(0xFFFCA5A5);
+  static const past = Color(0xFFE9EEF5); // ô giờ đã qua
 }
 
-/// Theme tối cho màn hình và các hộp thoại/bảng mở ra từ màn hình này (giữ nguyên phông chữ của ứng dụng).
-ThemeData _vbTheme(BuildContext context) {
-  final base = Theme.of(context);
-  return base.copyWith(
-    colorScheme: const ColorScheme.dark(
-      primary: _Vb.accent,
-      onPrimary: Colors.black,
-      secondary: _Vb.accent,
-      surface: _Vb.surface2,
-      onSurface: _Vb.text,
-      error: Color(0xFFF87171),
-    ),
-    scaffoldBackgroundColor: _Vb.bg,
-    canvasColor: _Vb.surface2,
-    dividerColor: _Vb.border,
-    dividerTheme: const DividerThemeData(color: _Vb.border),
-    textTheme: base.textTheme.apply(bodyColor: _Vb.text, displayColor: _Vb.text),
-    inputDecorationTheme: const InputDecorationTheme(
-      labelStyle: TextStyle(color: _Vb.textDim),
-      prefixIconColor: _Vb.textDim,
-      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: _Vb.border)),
-      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: _Vb.accent)),
-    ),
-  );
-}
+/// Thẻ trắng viền mảnh, dùng chung cho ba bước đặt sân.
+BoxDecoration _cardDecoration() => BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(color: AppColors.line),
+    );
+
+/// Nút hành động chính của luồng đặt sân: nền vàng, chữ tối.
+ButtonStyle _ctaStyle() => ElevatedButton.styleFrom(
+      backgroundColor: AppColors.cta,
+      foregroundColor: AppColors.ink,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+    );
 
 class VisualBookingScreen extends StatefulWidget {
   final Venue venue;
@@ -88,8 +72,10 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
   late final ScrollController _dateScrollController;
   late final ScrollController _timelineScrollController;
 
-  // Độ rộng mỗi ô giờ (mặc định 68px, có thể zoom qua slider)
-  double _hourColumnWidth = 52.0;
+  // Độ rộng mỗi ô giờ (kể cả khe giữa hai ô), phóng to thu nhỏ được
+  double _hourColumnWidth = 56.0;
+  static const double _minHourWidth = 45.0;
+  static const double _maxHourWidth = 110.0;
 
   // Các sân con của cụm (số sân và tên gọi lấy theo từng cụm sân, không cố định)
   late final List<String> _subCourts;
@@ -172,8 +158,31 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
   List<int> _selectedHours() =>
       _selectedSlots.map((s) => int.parse(s.split('-')[1])).toList();
 
+  /// Các ô đang chọn, xếp theo sân rồi theo giờ.
+  List<({int court, int hour})> _selectedList() {
+    final list = [
+      for (final s in _selectedSlots) (court: int.parse(s.split('-')[0]), hour: int.parse(s.split('-')[1])),
+    ];
+    list.sort((a, b) => a.court != b.court ? a.court - b.court : a.hour - b.hour);
+    return list;
+  }
+
   String _formatCurrency(int amount) {
     return '${amount.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} đ';
+  }
+
+  String _hourText(int hour) => '${hour.toString().padLeft(2, '0')}:00';
+
+  /// "Hôm nay, 07/12/2026", "Thứ 3, 08/12/2026" hoặc "Chủ nhật, 13/12/2026".
+  String _friendlyDate(DateTime d) {
+    final now = DateTime.now();
+    final String day;
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      day = 'Hôm nay';
+    } else {
+      day = d.weekday == DateTime.sunday ? 'Chủ nhật' : 'Thứ ${d.weekday + 1}';
+    }
+    return '$day, ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
   /// Giờ bắt đầu [hour] của ngày đang xem đã trôi qua thì không đặt được nữa.
@@ -207,7 +216,7 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
     if (status == 'booked') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('⚠️ Khung giờ này đã có khách đặt trước! Vui lòng chọn khung giờ trống (màu trắng).'),
+          content: Text('Khung giờ này đã có khách đặt trước. Vui lòng chọn khung giờ còn trống.'),
           duration: Duration(seconds: 2),
           backgroundColor: Color(0xFFDC2626),
         ),
@@ -247,83 +256,112 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
     if (_selectedSlots.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('👉 Vui lòng chạm vào các ô màu trắng trên bảng để chọn sân và khung giờ bạn muốn đặt!'),
-          backgroundColor: Color(0xFFD97706),
+          content: Text('Hãy chọn ít nhất một ô còn trống trên bảng giờ trước khi tiếp tục.'),
+          backgroundColor: Color(0xFFB45309),
           duration: Duration(seconds: 3),
         ),
       );
       return;
     }
 
-    _showBookingConfirmationSheet();
+    _openConfirmPage();
+  }
+
+  void _goBack() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+    }
+  }
+
+  void _openForecast() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatbotScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context).size;
-    final screenWidth = media.width;
-    final isMobile = screenWidth < 750;
     // Màn hình thấp (điện thoại xoay ngang): các khối phía trên không đủ chỗ nếu xếp cố định
     final isShort = media.height < 520;
+    // Đủ rộng và đủ cao thì "Lịch bạn chọn" là cột bên phải, còn lại là thanh tổng tiền ở đáy
+    final wide = media.width >= AppNav.wideBreakpoint && !isShort;
 
-    return Theme(
-      data: _vbTheme(context),
-      child: Scaffold(
-      backgroundColor: _Vb.bg,
+    return Scaffold(
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           children: [
-            // ==========================================
-            // 1. TOP GREEN APPBAR & HEADER
-            // ==========================================
-            _buildTopAppBar(isMobile),
-
-            // ==========================================
-            // 2. HORIZONTAL DATE PICKER & STATUS LEGEND
-            // 3. NOTICE BOX (Lưu ý chuẩn xác theo ảnh mới)
-            // ==========================================
-            if (isShort)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: media.height * 0.38),
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _buildDateStripAndLegend(isMobile),
-                      _buildNoticesBox(isMobile),
-                    ],
-                  ),
-                ),
-              )
-            else ...[
-              _buildDateStripAndLegend(isMobile),
-              _buildNoticesBox(isMobile),
-            ],
-
-            // ==========================================
-            // 4. THE CORE VISUAL TIMELINE MATRIX (5:00 -> 24:00)
-            // ==========================================
-            Expanded(
-              child: _buildSynchronizedTimelineMatrix(isMobile),
-            ),
-
-            // ==========================================
-            // 5. SLIDER ZOOM TRỰC QUAN (ẩn khi màn hình thấp để dành chỗ cho bảng giờ)
-            // ==========================================
-            if (!isShort) _buildZoomSliderRow(),
-
-            // ==========================================
-            // 6. BOTTOM GREEN BAR VỚI TỔNG GIỜ & TIẾP THEO
-            // ==========================================
-            _buildEmeraldBottomBar(isMobile),
+            _buildHeader(wide),
+            Expanded(child: wide ? _buildWideBody() : _buildNarrowBody(isShort)),
+            if (!wide) _buildBottomBar(),
           ],
         ),
-      ),
       ),
     );
   }
 
-  // ─── 4. MA TRẬN GIỜ x SÂN (cột tên sân cố định, cuộn dọc khi cụm có nhiều sân) ──
-  static const double _courtColWidth = 96.0;
+  /// Máy tính: thẻ chọn ngày ở trên, bảng giờ bên trái, các khung đã chọn bên phải.
+  Widget _buildWideBody() {
+    final side = AppNav.sidePadding(MediaQuery.of(context).size.width);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, 16, side, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildDateCard(wide: true),
+          _buildWarnings(),
+          const SizedBox(height: 16),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildGridCard()),
+                const SizedBox(width: 16),
+                SizedBox(width: 300, child: _buildSelectionPanel()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Điện thoại: chọn ngày rồi tới bảng giờ; tổng tiền nằm ở thanh đáy.
+  Widget _buildNarrowBody(bool isShort) {
+    final top = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildDateCard(wide: false),
+        _buildWarnings(),
+        // Màn hình thấp: lưu ý cuộn cùng khối trên để nhường chỗ cho bảng giờ
+        if (isShort) _buildNotes(),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isShort)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.34),
+              child: SingleChildScrollView(child: top),
+            )
+          else
+            top,
+          const SizedBox(height: 8),
+          Expanded(
+            child: Align(alignment: Alignment.topCenter, child: _buildGridCard(compact: isShort)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── MA TRẬN GIỜ x SÂN (cột tên sân cố định, cuộn dọc khi cụm có nhiều sân) ──
+  static const double _courtColWidth = 92.0;
   static const double _headerHeight = 32.0;
   static const double _rowHeight = 44.0;
 }

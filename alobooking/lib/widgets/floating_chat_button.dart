@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../screens/chatbot_screen.dart';
 import '../services/navigator_key.dart';
+import 'pointer_shield.dart';
 
 /// Nút chat AI nổi. Chạm để mở chatbot, nhấn giữ rồi kéo để di chuyển tới bất kỳ chỗ nào trên màn hình
 /// (chuột trên máy tính hoặc ngón tay trên điện thoại). Thả tay thì nút hít vào mép trái/phải gần nhất.
@@ -15,6 +16,9 @@ class FloatingChatButton extends StatefulWidget {
   final double defaultBottom;
 
   const FloatingChatButton({super.key, this.defaultRight = 16, this.defaultBottom = 86});
+
+  /// Số màn trợ lý đang ở trên cùng; lớn hơn 0 thì ẩn nút nổi để không che nội dung.
+  static final ValueNotifier<int> openScreens = ValueNotifier(0);
 
   /// Quên vị trí đã kéo (dùng cho test).
   @visibleForTesting
@@ -137,6 +141,13 @@ class _FloatingChatButtonState extends State<FloatingChatButton> with SingleTick
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: FloatingChatButton.openScreens,
+      builder: (context, open, _) => open > 0 ? const SizedBox.shrink() : _buildDraggable(),
+    );
+  }
+
+  Widget _buildDraggable() {
     return LayoutBuilder(
       builder: (context, constraints) {
         _area = Size(
@@ -154,7 +165,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton> with SingleTick
               top: pos.dy,
               width: _size,
               height: _size,
-              child: _buildButton(),
+              child: PointerShield(child: _buildButton()),
             ),
           ],
         );

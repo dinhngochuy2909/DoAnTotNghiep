@@ -11,6 +11,7 @@ import 'home_screen.dart';
 import 'login_screen.dart';
 import '../widgets/venue_image_view.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_theme.dart';
 import '../widgets/admin_ui.dart';
 import '../widgets/admin_chatbot_panel.dart';
 import '../services/admin_stats.dart';
@@ -284,16 +285,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: AdminUi.bg,
-        dividerColor: AdminUi.border,
-        colorScheme: const ColorScheme.dark(
-          primary: AdminUi.accent,
-          secondary: AdminUi.accent,
-          surface: AdminUi.surface,
-        ),
-        textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Be Vietnam Pro'),
-      ),
+      data: AppTheme.light(),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth;
         final mode = w >= 1100 ? 2 : (w >= 760 ? 1 : 0); // 2 = đầy đủ, 1 = chỉ biểu tượng, 0 = ngăn kéo

@@ -219,6 +219,15 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
       ),
+      // Công tắc đang tắt: viền và núm đậm hơn màu đường kẻ để còn nhìn thấy trên nền trắng.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? null : AppColors.faint,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? null : AppColors.faint,
+        ),
+      ),
       tabBarTheme: const TabBarThemeData(
         labelStyle: TextStyle(
           fontFamily: fontFamily,

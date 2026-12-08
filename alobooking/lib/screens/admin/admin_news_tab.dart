@@ -73,8 +73,8 @@ extension _AdminNewsTab on _AdminScreenState {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       decoration: BoxDecoration(
-        color: AdminUi.surfaceAlt,
-        borderRadius: BorderRadius.circular(10),
+        color: AdminUi.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AdminUi.border),
       ),
       child: Row(
@@ -219,7 +219,7 @@ extension _AdminNewsTab on _AdminScreenState {
                       controller: bodyCtrl,
                       minLines: 4,
                       maxLines: 8,
-                      style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45),
+                      style: const TextStyle(color: AdminUi.text, fontSize: 13, height: 1.45),
                       decoration: const InputDecoration(
                         hintText: 'Viết nội dung tin: áp dụng khi nào, ở đâu, điều kiện...',
                         hintStyle: TextStyle(color: AdminUi.faint, fontSize: 12),
@@ -321,7 +321,7 @@ extension _AdminNewsTab on _AdminScreenState {
                           key: const ValueKey('admin-news-venue-search'),
                           controller: ctrl,
                           focusNode: focus,
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          style: const TextStyle(color: AdminUi.text, fontSize: 13),
                           decoration: const InputDecoration(
                             hintText: 'Gõ tên sân (từ 2 ký tự) để chọn',
                             hintStyle: TextStyle(color: AdminUi.faint, fontSize: 12),

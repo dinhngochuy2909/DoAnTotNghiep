@@ -270,7 +270,7 @@ CÂU HỎI CỦA KHÁCH: $userMessage''';
       String k(num v) => '${v.round()}k';
       for (final g in [st, ...rag.moreStats]) {
         final u = g.unit;
-        b.writeln('💵 **Giá ${g.label}** (${g.count} sân):\n');
+        b.writeln('**Giá ${g.label}** (${g.count} sân):\n');
         if (it.goldenHour) {
           b.writeln('• **Ca giờ vàng (16:00–22:00): trung bình ${k(g.avgHigh)}/$u**');
           b.writeln('• Khung giờ thường (ngoài ca vàng): trung bình ${k(g.avgLow)}/$u');
@@ -291,21 +291,21 @@ CÂU HỎI CỦA KHÁCH: $userMessage''';
     if (rag.matchedVenues.isNotEmpty) {
       final shown = st != null ? rag.matchedVenues.take(3).toList() : rag.matchedVenues;
       b.writeln(st != null
-          ? '🎯 **Một số sân tham khảo:**\n'
-          : '🎯 **Tìm thấy ${rag.matchedVenues.length} sân phù hợp:**\n');
+          ? '**Một số sân tham khảo:**\n'
+          : '**Tìm thấy ${rag.matchedVenues.length} sân phù hợp:**\n');
       for (final v in shown) {
         b.writeln('• **${v.name}** (${RagService.sportLabel(v.type)} • ${v.district})');
-        b.writeln('  📍 ${v.address}');
-        b.writeln('  💵 **${v.price}** • ⏰ ${v.hours} • ⭐ ${v.rating}');
+        b.writeln('  ${v.address}');
+        b.writeln('  **${v.price}** • ${v.hours} • ${v.rating} sao');
         if (st == null) b.writeln('  ${RagService.availabilityText(v, it.date, hour: it.hour)}');
         b.writeln();
       }
-      b.writeln('👉 Bấm **"ĐẶT SÂN"** trên thẻ sân bên dưới để chọn giờ.');
+      b.writeln('Bấm **"Đặt sân"** trên thẻ sân bên dưới để chọn giờ.');
     } else if (it.unknownArea != null) {
-      b.writeln('😕 Hiện AloBooking **chưa có sân tại ${it.unknownArea}**. Hệ thống đang có sân ở **Hà Nội**: ${RagService.coverageText()}.');
-      b.writeln('\n👉 Bạn thử hỏi theo quận/huyện gần nhất, ví dụ "sân cầu lông Gia Lâm" hoặc "sân bóng đá Long Biên".');
+      b.writeln('Hiện AloBooking **chưa có sân tại ${it.unknownArea}**. Hệ thống đang có sân ở **Hà Nội**: ${RagService.coverageText()}.');
+      b.writeln('\nBạn thử hỏi theo quận/huyện gần nhất, ví dụ "sân cầu lông Gia Lâm" hoặc "sân bóng đá Long Biên".');
     } else if (it.wantsVenues) {
-      b.writeln('😕 Hiện hệ thống **chưa có sân khớp** với yêu cầu của bạn. Thử đổi quận, môn thể thao hoặc mức giá, hoặc gọi Hotline/Zalo **$contactPhone** để được hỗ trợ.');
+      b.writeln('Hiện hệ thống **chưa có sân khớp** với yêu cầu của bạn. Thử đổi quận, môn thể thao hoặc mức giá, hoặc gọi Hotline/Zalo **$contactPhone** để được hỗ trợ.');
     }
 
     if (b.isEmpty) {

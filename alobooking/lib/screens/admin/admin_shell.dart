@@ -22,7 +22,7 @@ extension _AdminShell on _AdminScreenState {
       width: inDrawer ? null : (expanded ? 244 : 72),
       decoration: const BoxDecoration(
         color: AdminUi.sidebar,
-        border: Border(right: BorderSide(color: AdminUi.border)),
+        border: Border(right: BorderSide(color: AdminUi.sidebarBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,7 +32,7 @@ extension _AdminShell on _AdminScreenState {
             height: 64,
             padding: EdgeInsets.symmetric(horizontal: expanded ? 18 : 0),
             alignment: expanded ? Alignment.centerLeft : Alignment.center,
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AdminUi.border))),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AdminUi.sidebarBorder))),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -49,8 +49,8 @@ extension _AdminShell on _AdminScreenState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('AloBooking',
-                          style: TextStyle(color: AdminUi.text, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-                      Text('Quản trị hệ thống', style: AdminUi.caption),
+                          style: TextStyle(color: AdminUi.sidebarText, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                      Text('Quản trị hệ thống', style: AdminUi.sidebarCaption),
                     ],
                   ),
                 ],
@@ -67,7 +67,7 @@ extension _AdminShell on _AdminScreenState {
                   const Padding(
                     padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
                     child: Text('VẬN HÀNH',
-                        style: TextStyle(color: AdminUi.faint, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 1)),
+                        style: TextStyle(color: AdminUi.sidebarMuted, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 1)),
                   ),
                 for (final it in items)
                   _navItem(index: it.$1, icon: it.$2, label: it.$3, badge: it.$4, expanded: expanded, inDrawer: inDrawer),
@@ -78,7 +78,7 @@ extension _AdminShell on _AdminScreenState {
           // Tài khoản
           Container(
             padding: EdgeInsets.all(expanded ? 12 : 10),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AdminUi.border))),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AdminUi.sidebarBorder))),
             child: Column(
               children: [
                 _footerAction(
@@ -92,7 +92,7 @@ extension _AdminShell on _AdminScreenState {
                   icon: Icons.logout_rounded,
                   label: 'Đăng xuất',
                   expanded: expanded,
-                  color: AdminUi.danger,
+                  color: AdminUi.sidebarDanger,
                   onTap: _confirmLogoutAdmin,
                 ),
                 const SizedBox(height: 10),
@@ -107,10 +107,10 @@ extension _AdminShell on _AdminScreenState {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(name,
-                                style: const TextStyle(color: AdminUi.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                style: const TextStyle(color: AdminUi.sidebarText, fontSize: 12.5, fontWeight: FontWeight.w600),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
-                            const Text('Quản trị viên', style: AdminUi.caption),
+                            const Text('Quản trị viên', style: AdminUi.sidebarCaption),
                           ],
                         ),
                       ),
@@ -159,19 +159,19 @@ extension _AdminShell on _AdminScreenState {
           height: 42,
           padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
           decoration: BoxDecoration(
-            color: selected ? AdminUi.surfaceAlt : Colors.transparent,
+            color: selected ? AppColors.primaryDeep : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: expanded
               ? Row(
                   children: [
-                    Icon(icon, size: 20, color: selected ? AdminUi.accent : AdminUi.muted),
+                    Icon(icon, size: 20, color: selected ? Colors.white : AdminUi.sidebarMuted),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         label,
                         style: TextStyle(
-                          color: selected ? AdminUi.text : AdminUi.muted,
+                          color: selected ? Colors.white : AdminUi.sidebarMuted,
                           fontSize: 13.5,
                           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                         ),
@@ -181,7 +181,7 @@ extension _AdminShell on _AdminScreenState {
                       Container(
                         constraints: const BoxConstraints(minWidth: 20),
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(color: AdminUi.warn, borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(color: AdminUi.badge, borderRadius: BorderRadius.circular(10)),
                         child: Text('$badge',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Color(0xFF1A1200), fontSize: 11, fontWeight: FontWeight.w700)),
@@ -191,7 +191,7 @@ extension _AdminShell on _AdminScreenState {
               : Stack(
                   alignment: Alignment.center,
                   children: [
-                    Icon(icon, size: 21, color: selected ? AdminUi.accent : AdminUi.muted),
+                    Icon(icon, size: 21, color: selected ? Colors.white : AdminUi.sidebarMuted),
                     if (badge > 0)
                       Positioned(
                         top: 9,
@@ -199,7 +199,7 @@ extension _AdminShell on _AdminScreenState {
                         child: Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(color: AdminUi.warn, shape: BoxShape.circle),
+                          decoration: const BoxDecoration(color: AdminUi.badge, shape: BoxShape.circle),
                         ),
                       ),
                   ],
@@ -218,7 +218,7 @@ extension _AdminShell on _AdminScreenState {
     required String label,
     required bool expanded,
     required VoidCallback onTap,
-    Color color = AdminUi.muted,
+    Color color = AdminUi.sidebarMuted,
   }) {
     final w = InkWell(
       onTap: onTap,
@@ -301,7 +301,7 @@ extension _AdminShell on _AdminScreenState {
               Navigator.pop(ctx);
               _syncToFirestore();
             },
-            style: FilledButton.styleFrom(backgroundColor: AdminUi.warn, foregroundColor: const Color(0xFF1A1200)),
+            style: FilledButton.styleFrom(backgroundColor: AdminUi.badge, foregroundColor: const Color(0xFF1A1200)),
             child: const Text('Ghi lên Firestore'),
           ),
         ],
@@ -330,7 +330,7 @@ extension _AdminShell on _AdminScreenState {
       height: 64,
       padding: EdgeInsets.symmetric(horizontal: showMenu ? 8 : 24),
       decoration: const BoxDecoration(
-        color: AdminUi.bg,
+        color: AdminUi.surface,
         border: Border(bottom: BorderSide(color: AdminUi.border)),
       ),
       child: Row(

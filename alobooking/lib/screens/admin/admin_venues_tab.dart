@@ -25,7 +25,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                       ),
                       child: TextField(
                         onChanged: (val) => setState(() => _searchVenueQuery = val),
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        style: const TextStyle(color: AdminUi.text, fontSize: 13),
                         decoration: const InputDecoration(
                           hintText: 'Tìm kiếm sân theo tên, quận, địa chỉ...',
                           hintStyle: TextStyle(color: AdminUi.faint, fontSize: 13),
@@ -76,7 +76,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                         child: DropdownButton<String>(
                           value: _selectedDistrict,
                           dropdownColor: AdminUi.surface,
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          style: const TextStyle(color: AdminUi.text, fontSize: 12, fontFamily: AppTheme.fontFamily),
                           items: [
                             const DropdownMenuItem(value: 'all', child: Text('Tất cả quận')),
                             ..._districts.map((d) => DropdownMenuItem(value: d, child: Text(d))),
@@ -96,7 +96,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                   children: [
                     _approvalFilterChip('all', 'Tất cả (${_venues.length})'),
                     const SizedBox(width: 6),
-                    _approvalFilterChip('pending', 'Chờ Duyệt ⏳ (${_venues.where((v) => v.isPending).length})'),
+                    _approvalFilterChip('pending', 'Chờ Duyệt (${_venues.where((v) => v.isPending).length})'),
                     const SizedBox(width: 6),
                     _approvalFilterChip('approved', 'Đã Duyệt (${_venues.where((v) => v.isApproved).length})'),
                     const SizedBox(width: 6),
@@ -125,112 +125,24 @@ extension _AdminVenuesTab on _AdminScreenState {
     );
   }
 
-  Widget _filterChip(String key, String label) {
-    final selected = _selectedSport == key;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
+  Widget _filterChip(String key, String label) => AdminChip(
+        label: label,
+        selected: _selectedSport == key,
         onTap: () => setState(() => _selectedSport = key),
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AdminUi.accent, AdminUi.accent],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [AdminUi.surfaceAlt, AdminUi.sidebar],
-                  ),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? AdminUi.accent
-                  : AdminUi.border.withValues(alpha: 0.6),
-            ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AdminUi.accent.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : AdminUi.muted,
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 
-  Widget _approvalFilterChip(String key, String label) {
-    final selected = _selectedApprovalFilter == key;
-    // "Tất cả" dùng màu chủ đạo (xanh biển); chỉ bộ lọc "Đã duyệt" mới mang nghĩa thành công (xanh lá)
-    Color activeColor = key == 'approved' ? AdminUi.success : AdminUi.accent;
-    Color activeColorDark = activeColor;
-    if (key == 'pending') {
-      activeColor = AdminUi.warn;
-      activeColorDark = const Color(0xFFD97706);
-    } else if (key == 'rejected') {
-      activeColor = AdminUi.danger;
-      activeColorDark = AdminUi.danger;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
+  Widget _approvalFilterChip(String key, String label) => AdminChip(
+        label: label,
+        selected: _selectedApprovalFilter == key,
+        // "Tất cả" dùng màu chủ đạo (xanh biển); chỉ bộ lọc "Đã duyệt" mới mang nghĩa thành công (xanh lá)
+        color: switch (key) {
+          'approved' => AdminUi.success,
+          'pending' => AdminUi.warn,
+          'rejected' => AdminUi.danger,
+          _ => AppColors.primaryDeep,
+        },
         onTap: () => setState(() => _selectedApprovalFilter = key),
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? LinearGradient(
-                    colors: [activeColor, activeColorDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [AdminUi.surfaceAlt, AdminUi.sidebar],
-                  ),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? activeColor : AdminUi.border.withValues(alpha: 0.6),
-            ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : AdminUi.muted,
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 
   Widget _buildVenueRowCard(Venue v) {
     Color statusBg = AdminUi.success.withValues(alpha: 0.15);
@@ -319,7 +231,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                     Text(
                       v.name,
                       style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                          color: AdminUi.text, fontWeight: FontWeight.bold, fontSize: 14),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -351,12 +263,12 @@ extension _AdminVenuesTab on _AdminScreenState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.visibility_outlined, color: Color(0xFF60A5FA), size: 20),
+                    icon: const Icon(Icons.visibility_outlined, color: AdminUi.info, size: 20),
                     tooltip: 'Xem chi tiết',
                     onPressed: () => _openViewDetailDialog(v),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.edit_outlined, color: AdminUi.violet, size: 20),
+                    icon: const Icon(Icons.edit_outlined, color: AdminUi.info, size: 20),
                     tooltip: 'Chỉnh sửa',
                     onPressed: () => _openEditVenueDialog(v),
                   ),
@@ -439,7 +351,7 @@ extension _AdminVenuesTab on _AdminScreenState {
           children: [
             Icon(Icons.cancel, color: AdminUi.danger),
             SizedBox(width: 8),
-            Text('Từ Chối Bài Đăng Sân', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('Từ Chối Bài Đăng Sân', style: TextStyle(color: AdminUi.text, fontSize: 16)),
           ],
         ),
         content: Column(
@@ -517,7 +429,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                 Icon(isEdit ? Icons.edit : Icons.add_circle, color: AdminUi.accent),
                 const SizedBox(width: 8),
                 Text(isEdit ? 'Chỉnh Sửa Sân Thể Thao' : 'Thêm Sân Thể Thao Mới',
-                    style: const TextStyle(color: Colors.white, fontSize: 16)),
+                    style: const TextStyle(color: AdminUi.text, fontSize: 16)),
               ],
             ),
             content: SizedBox(
@@ -550,7 +462,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                                     value: selectedType,
                                     isExpanded: true,
                                     dropdownColor: AdminUi.surface,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                                    style: const TextStyle(color: AdminUi.text, fontSize: 13, fontFamily: AppTheme.fontFamily),
                                     items: const [
                                       DropdownMenuItem(value: 'pickleball', child: Text('Pickleball')),
                                       DropdownMenuItem(value: 'badminton', child: Text('Cầu lông')),
@@ -592,7 +504,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                                     value: selectedDist,
                                     isExpanded: true,
                                     dropdownColor: AdminUi.surface,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                                    style: const TextStyle(color: AdminUi.text, fontSize: 13, fontFamily: AppTheme.fontFamily),
                                     items: {..._districts, selectedDist}
                                         .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                                         .toList(),
@@ -741,7 +653,7 @@ extension _AdminVenuesTab on _AdminScreenState {
           children: [
             Icon(Icons.warning_amber_rounded, color: AdminUi.danger),
             SizedBox(width: 8),
-            Text('Xác Nhận Xóa Sân', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('Xác Nhận Xóa Sân', style: TextStyle(color: AdminUi.text, fontSize: 16)),
           ],
         ),
         content: Text(
@@ -810,14 +722,14 @@ extension _AdminVenuesTab on _AdminScreenState {
                         Row(
                           children: [
                             const Icon(Icons.star, color: AdminUi.warn, size: 14),
-                            Text(' ${v.rating} / 5.0', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                            Text(' ${v.rating} / 5.0', style: const TextStyle(color: AdminUi.text, fontSize: 12)),
                           ],
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(v.name,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+                        style: const TextStyle(color: AdminUi.text, fontWeight: FontWeight.bold, fontSize: 17)),
                     const SizedBox(height: 4),
                     Text(v.address, style: const TextStyle(color: AdminUi.muted, fontSize: 12)),
                     const SizedBox(height: 12),
@@ -825,7 +737,7 @@ extension _AdminVenuesTab on _AdminScreenState {
                       children: [
                         const Icon(Icons.access_time, color: AdminUi.faint, size: 14),
                         const SizedBox(width: 4),
-                        Text(v.hours, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(v.hours, style: const TextStyle(color: AdminUi.muted, fontSize: 12)),
                         const SizedBox(width: 16),
                         const Icon(Icons.payments_outlined, color: AdminUi.accent, size: 14),
                         const SizedBox(width: 4),
@@ -864,7 +776,7 @@ extension _AdminVenuesTab on _AdminScreenState {
               Navigator.pop(ctx);
               _openEditVenueDialog(v);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AdminUi.accent),
+            style: ElevatedButton.styleFrom(backgroundColor: AdminUi.accent, foregroundColor: Colors.white),
             icon: const Icon(Icons.edit, size: 16),
             label: const Text('Chỉnh Sửa'),
           ),

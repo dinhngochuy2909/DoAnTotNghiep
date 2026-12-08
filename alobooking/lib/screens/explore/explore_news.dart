@@ -70,6 +70,23 @@ extension _ExploreNews on _ExploreScreenState {
     );
   }
 
+  /// Tiêu đề một mục của trang.
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+    child: Text(
+      text,
+      style: const TextStyle(color: _ExploreScreenState._ink, fontSize: 17, fontWeight: FontWeight.w800),
+    ),
+  );
+
+  /// Đầu mục tin; màn rộng có nút tải lại ở đây vì thanh trên là thanh điều hướng chung.
+  Widget _newsHeader(bool wide) => Row(
+    children: [
+      Expanded(child: _sectionTitle('Tin tức & Cộng đồng')),
+      if (wide) _refreshButton(),
+    ],
+  );
+
   Widget _heading(String text, {IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
@@ -198,7 +215,9 @@ extension _ExploreNews on _ExploreScreenState {
     );
   }
 
-  Widget _venueStrip(NewsEntry e, Venue venue) {
+  /// [compact]: trong thẻ nhỏ chỉ còn mũi tên để tên sân không bị cắt cụt.
+  Widget _venueStrip(NewsEntry e, Venue venue, {bool compact = false}) {
+    void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => VenueDetailScreen(venue: venue)));
     final sub = [
       Venue.courtLabel(venue.type),
       if (venue.district.trim().isNotEmpty) venue.district.trim(),
@@ -216,12 +235,12 @@ extension _ExploreNews on _ExploreScreenState {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: SizedBox(
-              width: 44,
-              height: 44,
+              width: compact ? 36 : 44,
+              height: compact ? 36 : 44,
               child: VenueImageView(imageUrl: venue.displayImage),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: compact ? 8 : 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,31 +265,33 @@ extension _ExploreNews on _ExploreScreenState {
               ],
             ),
           ),
-          TextButton(
-            key: ValueKey('news-venue-${e.id}'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => VenueDetailScreen(venue: venue),
-              ),
+          if (compact)
+            IconButton(
+              key: ValueKey('news-venue-${e.id}'),
+              tooltip: 'Xem sân',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.chevron_right_rounded, color: _ExploreScreenState._green),
+              onPressed: open,
+            )
+          else
+            TextButton(
+              key: ValueKey('news-venue-${e.id}'),
+              onPressed: open,
+              style: TextButton.styleFrom(foregroundColor: _ExploreScreenState._green),
+              child: const Text('Xem sân', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
-            style: TextButton.styleFrom(foregroundColor: _ExploreScreenState._green),
-            child: const Text(
-              'Xem sân',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _card(NewsEntry e, {bool featured = false}) {
+  /// [compact]: thẻ nhỏ trong lưới màn rộng, nội dung cắt hai dòng, bấm tiêu đề để đọc đủ.
+  Widget _card(NewsEntry e, {bool featured = false, bool compact = false}) {
     final style = NewsKindStyle.of(e.kind);
     final venue = e.venueId == 0 ? null : _venueById[e.venueId];
     final expanded = _expanded.contains(e.id);
     final long =
-        e.body.length > _ExploreScreenState._collapseOver || '\n'.allMatches(e.body).length >= 4;
+        !compact && (e.body.length > _ExploreScreenState._collapseOver || '\n'.allMatches(e.body).length >= 4);
     final isReview = e.kind == NewsKind.review;
     // Ảnh bìa: ảnh của tin; không có thì dùng ảnh của sân gắn kèm; không có nữa thì nền chuyển sắc theo loại tin.
     // Đánh giá của khách không dùng ảnh bìa lớn, chỉ có ảnh nhỏ của sân ở dải bên dưới.
@@ -301,7 +322,7 @@ extension _ExploreNews on _ExploreScreenState {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(compact ? 12 : 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -327,9 +348,11 @@ extension _ExploreNews on _ExploreScreenState {
                   onTap: () => _open(e, venue),
                   child: Text(
                     e.title,
+                    maxLines: compact ? 3 : null,
+                    overflow: compact ? TextOverflow.ellipsis : null,
                     style: TextStyle(
                       color: _ExploreScreenState._ink,
-                      fontSize: featured ? 19 : 16.5,
+                      fontSize: featured ? 19 : (compact ? 14 : 16.5),
                       fontWeight: FontWeight.w800,
                       height: 1.3,
                     ),
@@ -354,13 +377,11 @@ extension _ExploreNews on _ExploreScreenState {
                   const SizedBox(height: 8),
                   Text(
                     e.body.trim(),
-                    maxLines: expanded || !long ? null : 4,
-                    overflow: expanded || !long
-                        ? TextOverflow.clip
-                        : TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF334155),
-                      fontSize: 14,
+                    maxLines: compact ? 2 : (expanded || !long ? null : 4),
+                    overflow: compact || (long && !expanded) ? TextOverflow.ellipsis : TextOverflow.clip,
+                    style: TextStyle(
+                      color: const Color(0xFF334155),
+                      fontSize: compact ? 12.5 : 14,
                       height: 1.5,
                     ),
                   ),
@@ -388,7 +409,7 @@ extension _ExploreNews on _ExploreScreenState {
                 ],
                 if (venue != null) ...[
                   const SizedBox(height: 10),
-                  _venueStrip(e, venue),
+                  _venueStrip(e, venue, compact: compact),
                 ],
                 const SizedBox(height: 10),
                 Text(

@@ -8,6 +8,7 @@ import '../services/admin_stats.dart';
 import '../services/venue_permission.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_footer.dart';
+import '../widgets/app_top_nav.dart';
 import '../widgets/venue_card.dart';
 import 'login_screen.dart';
 import 'booked_screen.dart';
@@ -28,6 +29,7 @@ part 'home/home_nav.dart';
 part 'home/home_admin_sidebar.dart';
 part 'home/home_venue_dialogs.dart';
 part 'home/home_admin_dialogs.dart';
+part 'home/home_wide.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -40,11 +42,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Venue> _allVenues = [];
   bool _isLoading = true;
   String _searchQuery = '';
-  int _currentNavIndex = 0;
   final Set<int> _favorites = {};
   String _selectedType = 'all'; // 'all' | 'badminton' | 'pickleball' | 'football' | 'tennis'
   final ScrollController _scrollCtrl = ScrollController(); // để chân trang đưa người dùng lên đầu trang
   final FocusNode _searchFocus = FocusNode();
+  String _district = ''; // '' = toàn Hà Nội
+  DateTime? _playDate; // ngày chơi chọn ở ô tìm sân; null = hôm nay
+  final GlobalKey _filterRowKey = GlobalKey();
 
   // ─── PHÂN QUYỀN VÀ TRẠNG THÁI QUẢN TRỊ ───
   bool get _isAdmin => AuthService.isAdmin;
@@ -87,7 +91,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openAccount() {
-    setState(() => _currentNavIndex = 4);
     Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen(venues: _allVenues)));
   }
 
@@ -97,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() {
             _showOnlyMyVenues = false;
             _selectedType = 'all';
-            _currentNavIndex = 0;
+            _district = '';
           });
           _scrollToTop();
         },
@@ -131,6 +134,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _allVenues = venues;
       _isLoading = false;
     });
+    AppNav.venues = venues;
+    AppNav.favorites = _favorites;
     if (venues.isEmpty && FirestoreService.lastLoadFailed) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -140,15 +145,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-  }
-
-  String _vietnameseDate() {
-    final now = DateTime.now();
-    const days = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
-    final day = days[now.weekday % 7];
-    final dd = now.day.toString().padLeft(2, '0');
-    final mm = now.month.toString().padLeft(2, '0');
-    return '$day, $dd/$mm/${now.year}';
   }
 
   List<Venue> get _filteredVenues {
@@ -165,6 +161,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedType != 'all') {
       list = list.where((v) => v.type == _selectedType).toList();
     }
+    if (_district.isNotEmpty) {
+      list = list.where((v) => v.district == _district).toList();
+    }
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       list = list.where((v) {
@@ -180,18 +179,17 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => VisualBookingScreen(venue: venue),
+        builder: (_) => VisualBookingScreen(venue: venue, initialDate: _playDate),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isDesktop = screenWidth >= 850;
+    final isDesktop = AppNav.isWide(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9), // Light background like screenshot
+      backgroundColor: AppColors.bg,
       drawer: (!isDesktop && _isAdmin)
           ? Drawer(
               width: 320,
@@ -199,6 +197,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildAdminLeftSidebarContent(isDrawer: true),
             )
           : null,
+      // trên điện thoại đặt bên trái để không bị nút Trợ lý AI (góc phải) che
+      floatingActionButtonLocation: isDesktop ? null : FloatingActionButtonLocation.startFloat,
       floatingActionButton: _isOwner
           ? FloatingActionButton.extended(
               onPressed: () => _showVenueDialog(null),
@@ -227,78 +227,87 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 // ─── 2. GIAO DIỆN KHÁCH HÀNG 100% Y HỆT (TOÀN BỘ MÀN HÌNH CHO NGƯỜI DÙNG & CHỦ SÂN) ───
                 Expanded(
-                  child: Column(
-                    children: [
-                      // ===== 1. TOP EMERALD GREEN HEADER =====
-                      _buildTopHeader(),
-
-                      // ===== 2. WHITE FLOATING SEARCH & QUICK ACTIONS BAR =====
-                      _buildSearchAndQuickActionBar(),
-
-                      // ===== 2.5 BANNER QUẢN LÝ SÂN CỦA TÔI NỔI BẬT RA NGOÀI =====
-                      if (_isOwner)
-                        _buildOwnerQuickManagementBanner(),
-
-                      // ===== 2.6 CATEGORY CHIPS & MY VENUES TOGGLE =====
-                      _buildCategoryChipsRow(),
-
-                      const SizedBox(height: 6),
-
-                      // ===== 3. VENUE CARDS GRID + FOOTER =====
-                      Expanded(
-                        child: _isLoading
-                            ? const Center(
-                                child: CircularProgressIndicator(color: Color(0xFF0284C7)),
-                              )
-                            : LayoutBuilder(
-                                builder: (context, constraints) {
-                                  int crossAxisCount = 3;
-                                  if (constraints.maxWidth < 650) {
-                                    crossAxisCount = 1;
-                                  } else if (constraints.maxWidth < 950) {
-                                    crossAxisCount = 2;
-                                  }
-                                  // Chiều cao thẻ = ảnh (theo bề rộng) + phần thông tin cố định (+ thanh quản lý với chủ sân/admin)
-                                  final double cardWidth = (constraints.maxWidth - 32 - 14 * (crossAxisCount - 1)) / crossAxisCount;
-                                  final double cardExtent =
-                                      cardWidth * (crossAxisCount == 1 ? 0.56 : 0.5) + 178 + ((_isOwner || _isAdmin) ? 48 : 0);
-
-                                  return CustomScrollView(
-                                    controller: _scrollCtrl,
-                                    slivers: [
-                                      SliverPadding(
-                                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                                        sliver: SliverGrid(
-                                          delegate: SliverChildBuilderDelegate(
-                                            (ctx, idx) => _buildVenueCard(_filteredVenues[idx]),
-                                            childCount: _filteredVenues.length,
-                                          ),
-                                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: crossAxisCount,
-                                            crossAxisSpacing: 14,
-                                            mainAxisSpacing: 14,
-                                            mainAxisExtent: cardExtent,
-                                          ),
-                                        ),
-                                      ),
-                                      // ===== FOOTER =====
-                                      SliverToBoxAdapter(
-                                        child: AppFooter(actions: _footerActions()),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
+                  child: isDesktop
+                      ? Column(
+                          children: [
+                            AppTopNav(
+                              current: AppSection.home,
+                              venues: _allVenues,
+                              onHome: _footerActions().onHome,
+                              onFavorites: _openFavorites,
+                            ),
+                            Expanded(child: _buildWideBody()),
+                          ],
+                        )
+                      : _buildNarrowBody(),
                 ),
               ],
             ),
           ],
         ),
       ),
-      bottomNavigationBar: (_isAdmin && isDesktop) ? null : _buildBottomNav(),
+      bottomNavigationBar: isDesktop ? null : _buildBottomNav(),
+    );
+  }
+
+  /// Bố cục điện thoại: đầu trang, ô tìm kiếm, chip môn rồi danh sách một cột.
+  Widget _buildNarrowBody() {
+    return Column(
+      children: [
+        _buildTopHeader(),
+        _buildSearchBar(),
+        _buildCategoryChipsRow(),
+        const Divider(height: 1),
+
+        // danh sách sân và chân trang
+        Expanded(
+          child: _isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF0284C7)),
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    int crossAxisCount = 3;
+                    if (constraints.maxWidth < 650) {
+                      crossAxisCount = 1;
+                    } else if (constraints.maxWidth < 950) {
+                      crossAxisCount = 2;
+                    }
+                    // Chiều cao thẻ = ảnh (theo bề rộng) + phần thông tin cố định (+ thanh quản lý với chủ sân/admin)
+                    final double cardWidth = (constraints.maxWidth - 32 - 14 * (crossAxisCount - 1)) / crossAxisCount;
+                    final double cardExtent =
+                        cardWidth * (crossAxisCount == 1 ? 0.56 : 0.5) + 178 + ((_isOwner || _isAdmin) ? 48 : 0);
+
+                    return CustomScrollView(
+                      controller: _scrollCtrl,
+                      slivers: [
+                        // lối vào của chủ sân cuộn cùng danh sách để không chiếm chỗ cố định
+                        if (_isOwner) SliverToBoxAdapter(child: _buildOwnerQuickManagementBanner()),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                          sliver: SliverGrid(
+                            delegate: SliverChildBuilderDelegate(
+                              (ctx, idx) => _buildVenueCard(_filteredVenues[idx]),
+                              childCount: _filteredVenues.length,
+                            ),
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: crossAxisCount,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 14,
+                              mainAxisExtent: cardExtent,
+                            ),
+                          ),
+                        ),
+                        // ===== FOOTER =====
+                        SliverToBoxAdapter(
+                          child: AppFooter(actions: _footerActions()),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 

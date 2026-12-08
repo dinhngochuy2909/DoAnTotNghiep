@@ -32,8 +32,6 @@ extension _AdminPaymentsTab on _AdminScreenState {
           child: KpiTile(
             label: 'Tổng đã thu',
             value: AdminStats.fmtMoney(total),
-            icon: Icons.account_balance_wallet_outlined,
-            color: AdminUi.accent,
             footnote: '$okCount thành công • $processing đang xử lý • $refunded hoàn tiền',
           ),
         ),
@@ -42,8 +40,6 @@ extension _AdminPaymentsTab on _AdminScreenState {
           child: KpiTile(
             label: 'Đã nhận qua chuyển khoản / ví',
             value: AdminStats.fmtMoney(online),
-            icon: Icons.qr_code_2_rounded,
-            color: AdminUi.info,
             footnote: share(online),
           ),
         ),
@@ -52,8 +48,6 @@ extension _AdminPaymentsTab on _AdminScreenState {
           child: KpiTile(
             label: 'Chờ đối soát chuyển khoản',
             value: AdminStats.fmtMoney(awaiting),
-            icon: Icons.hourglass_top_rounded,
-            color: AdminUi.warn,
             footnote: processing == 0 ? 'Không có giao dịch chờ' : '$processing giao dịch chờ xác nhận đã nhận tiền',
           ),
         ),
@@ -110,7 +104,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                             Expanded(
                               child: TextField(
                                 onChanged: (val) => setState(() => _searchPaymentQuery = val),
-                                style: const TextStyle(color: Colors.white, fontSize: 13),
+                                style: const TextStyle(color: AdminUi.text, fontSize: 13),
                                 decoration: const InputDecoration(
                                   hintText: 'Tìm theo mã PAY, mã đơn BK, khách, mã ngân hàng...',
                                   hintStyle: TextStyle(color: AdminUi.faint, fontSize: 13),
@@ -246,7 +240,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                             const SizedBox(height: 4),
                             Text(
                               '${p.customer} • ${p.method}',
-                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                              style: const TextStyle(color: AdminUi.text, fontSize: 13, fontWeight: FontWeight.w500),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -307,7 +301,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                               children: [
                                 Icon(Icons.receipt_outlined, color: AdminUi.info, size: 16),
                                 SizedBox(width: 8),
-                                Text('Xem biên lai', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                Text('Xem biên lai', style: TextStyle(color: AdminUi.text, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -318,7 +312,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                                 children: [
                                   Icon(Icons.check_circle, color: AdminUi.success, size: 16),
                                   SizedBox(width: 8),
-                                  Text('Đánh dấu thành công', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                  Text('Đánh dấu thành công', style: TextStyle(color: AdminUi.text, fontSize: 13)),
                                 ],
                               ),
                             ),
@@ -345,54 +339,8 @@ extension _AdminPaymentsTab on _AdminScreenState {
     );
   }
 
-  Widget _buildGenericChip(String label, String key, String currentSelected, ValueChanged<String> onSelected) {
-    final selected = currentSelected == key;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        onTap: () => onSelected(key),
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AdminUi.accent, AdminUi.accent],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [AdminUi.surfaceAlt, AdminUi.sidebar],
-                  ),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? AdminUi.accent
-                  : AdminUi.border.withValues(alpha: 0.6),
-            ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AdminUi.accent.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : AdminUi.muted,
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildGenericChip(String label, String key, String currentSelected, ValueChanged<String> onSelected) =>
+      AdminChip(label: label, selected: currentSelected == key, onTap: () => onSelected(key));
 
   void _openAddPaymentDialog() {
     final bkCtrl = TextEditingController();
@@ -412,7 +360,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
               children: [
                 Icon(Icons.add_card, color: AdminUi.accent),
                 SizedBox(width: 8),
-                Text('Tạo Phiếu Thu / Thu Ngân', style: TextStyle(color: Colors.white, fontSize: 16)),
+                Text('Tạo Phiếu Thu / Thu Ngân', style: TextStyle(color: AdminUi.text, fontSize: 16)),
               ],
             ),
             content: SizedBox(
@@ -446,7 +394,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                               value: selectedMethod,
                               isExpanded: true,
                               dropdownColor: AdminUi.bg,
-                              style: const TextStyle(color: Colors.white, fontSize: 13),
+                              style: const TextStyle(color: AdminUi.text, fontSize: 13, fontFamily: AppTheme.fontFamily),
                               items: const [
                                 DropdownMenuItem(value: 'VietQR Pro', child: Text('Chuyển khoản ngân hàng (VietQR)')),
                                 DropdownMenuItem(value: 'Ví MoMo', child: Text('Ví MoMo')),
@@ -514,7 +462,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
           children: [
             Icon(Icons.receipt, color: AdminUi.info),
             SizedBox(width: 8),
-            Text('Biên Lai Thanh Toán', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Text('Biên Lai Thanh Toán', style: TextStyle(color: AdminUi.text, fontSize: 16)),
           ],
         ),
         content: SizedBox(
@@ -533,7 +481,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
                   children: [
                     const Text('ALOBOOKING - XÁC NHẬN THANH TOÁN', style: TextStyle(color: AdminUi.accent, fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 12),
-                    Text(p.amount, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                    Text(p.amount, style: const TextStyle(color: AdminUi.text, fontSize: 24, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
                     Text(p.status, style: const TextStyle(color: AdminUi.success, fontSize: 12, fontWeight: FontWeight.bold)),
                     const Divider(color: AdminUi.border, height: 24),
@@ -578,7 +526,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: AdminUi.muted, fontSize: 12)),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(value, style: const TextStyle(color: AdminUi.text, fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -600,7 +548,7 @@ extension _AdminPaymentsTab on _AdminScreenState {
           ),
           child: TextField(
             controller: ctrl,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: const TextStyle(color: AdminUi.text, fontSize: 13),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: const TextStyle(color: AdminUi.faint, fontSize: 12),

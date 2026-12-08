@@ -10,6 +10,8 @@ import '../services/explore_highlights.dart';
 import '../services/firestore_service.dart';
 import '../services/news_feed.dart';
 import '../services/weather/weather_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
 import '../widgets/news_visuals.dart';
 import '../widgets/venue_image_view.dart';
 import 'news_detail_screen.dart';
@@ -203,42 +205,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ? _entries
       : _entries.where((e) => e.kind == _kind).toList();
 
+  Widget _refreshButton() => IconButton(
+    key: const ValueKey('news-refresh'),
+    tooltip: 'Tải lại',
+    icon: const Icon(Icons.refresh_rounded),
+    onPressed: _loading ? null : _load,
+  );
+
   @override
   Widget build(BuildContext context) {
+    final wide = AppNav.isWide(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        backgroundColor: _green,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'KHÁM PHÁ',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 20,
-            fontStyle: FontStyle.italic,
-          ),
-        ),
-        actions: [
-          IconButton(
-            key: const ValueKey('news-refresh'),
-            tooltip: 'Tải lại',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loading ? null : _load,
-          ),
-        ],
-      ),
+      backgroundColor: AppColors.bg,
+      appBar: wide
+          ? AppTopNav(current: AppSection.explore, venues: AppNav.fallback(widget.venues))
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.ink,
+              shape: const Border(bottom: BorderSide(color: AppColors.line)),
+              title: const Text(
+                'Khám phá',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.ink),
+              ),
+              actions: [_refreshButton()],
+            ),
       body: RefreshIndicator(
         color: _green,
         onRefresh: _load,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-              sliver: SliverList(delegate: SliverChildListDelegate(_items())),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = AppNav.sidePadding(constraints.maxWidth, min: wide ? 24 : 16);
+            return CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 16, side, 40),
+                  sliver: SliverList(delegate: SliverChildListDelegate(_items(wide))),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -252,28 +258,31 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ),
   );
 
-  List<Widget> _items() {
+  List<Widget> _items(bool wide) {
+    Widget box(Widget child) => wide ? child : _narrow(child);
+
     // Lần tải đầu chưa có tin: banner và khung xương thay cho vòng quay trống trơn.
     if (_loading && _entries.isEmpty) {
-      return [_narrow(_hero()), _narrow(_skeleton())];
+      return [box(_hero(wide)), box(_skeleton())];
     }
 
     final out = <Widget>[
-      _narrow(_hero()),
-      if (!_loading) _narrow(_stats()),
+      box(_hero(wide)),
       if (!_loading && _kind == null) ...[
-        _narrow(_planSection()),
-        _narrow(_sportTiles()),
-        _narrow(_districtTiles()),
-        if (_featured.isNotEmpty) _narrow(_featuredSection()),
+        box(_planSection(wide)),
+        box(_sportTiles(wide)),
+        box(_districtTiles(wide)),
+        if (_featured.isNotEmpty) box(_featuredSection()),
       ],
-      _narrow(_filters()),
+      if (!_loading) box(_stats(wide)),
+      box(_newsHeader(wide)),
+      box(_filters()),
     ];
-    if (_failed && _entries.isNotEmpty) out.add(_narrow(_failedBanner()));
+    if (_failed && _entries.isNotEmpty) out.add(box(_failedBanner()));
 
     final list = _visible;
     if (list.isEmpty) {
-      out.add(_narrow(_emptyState()));
+      out.add(box(_emptyState()));
       return out;
     }
 
@@ -281,9 +290,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final featuredId = list.first.kind == NewsKind.review
         ? null
         : list.first.id;
+    final pinned = list.where((e) => e.pinned).toList();
+    final others = list.where((e) => !e.pinned).toList();
+    if (wide) {
+      out.addAll(_newsGrid([...pinned, ...others], featuredId));
+      return out;
+    }
 
     var revealIndex = 0;
-    final pinned = list.where((e) => e.pinned).toList();
     if (pinned.isNotEmpty) {
       out.add(_narrow(_heading('Tin ghim', icon: Icons.push_pin_outlined)));
       for (final e in pinned) {
@@ -300,7 +314,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     String? lastDay;
-    for (final e in list.where((e) => !e.pinned)) {
+    for (final e in others) {
       final day = NewsFeed.dayLabel(e.time, _now);
       final key = '${e.time.year}-${e.time.month}-${e.time.day}';
       if (key != lastDay) {
@@ -318,6 +332,37 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     }
     return out;
+  }
+
+  /// Màn rộng: tin đầu lớn bên trái, bốn tin kế tiếp thành lưới 2×2 bên phải, phần còn lại mỗi hàng bốn thẻ.
+  List<Widget> _newsGrid(List<NewsEntry> list, String? featuredId) {
+    Widget cell(int i, {bool large = false}) => i >= list.length
+        ? const SizedBox.shrink()
+        : _Reveal(
+            key: ValueKey('reveal-${list[i].id}'),
+            index: i,
+            child: _card(list[i], featured: large && list[i].id == featuredId, compact: !large),
+          );
+    Widget row(int from, int count) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = from; i < from + count; i++) ...[
+          if (i > from) const SizedBox(width: 14),
+          Expanded(child: cell(i)),
+        ],
+      ],
+    );
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: cell(0, large: true)),
+          const SizedBox(width: 14),
+          Expanded(child: Column(children: [row(1, 2), row(3, 2)])),
+        ],
+      ),
+      for (var i = 5; i < list.length; i += 4) row(i, 4),
+    ];
   }
 
   static const _gold = Color(0xFFF59E0B);
@@ -378,13 +423,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 170,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: days.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
+        LayoutBuilder(
+          builder: (_, constraints) {
+            Widget tile(int i, double? width) {
               final d = days[i];
               final tag = ExploreHighlights.rainTag(d);
               final isBest = identical(d, best);
@@ -394,14 +435,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 key: ValueKey(
                   'news-day-${d.date.year}-${d.date.month}-${d.date.day}',
                 ),
-                width: 82,
+                width: width,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
+                  horizontal: 4,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
                   color: isBest ? const Color(0xFFF0F9FF) : Colors.white,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isBest ? const Color(0xFF16A34A) : _line,
                     width: isBest ? 2 : 1,
@@ -465,19 +506,47 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                     ),
                     if (isBest)
-                      const Text(
-                        '★ Đẹp nhất',
-                        style: TextStyle(
-                          color: Color(0xFF0369A1),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '★ Đẹp nhất',
+                          style: TextStyle(
+                            color: Color(0xFF0369A1),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                   ],
                 ),
               );
-            },
-          ),
+            }
+
+            const gap = 6.0;
+            if (constraints.maxWidth >= days.length * 68 + (days.length - 1) * gap) {
+              return SizedBox(
+                height: 178,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < days.length; i++) ...[
+                      if (i > 0) const SizedBox(width: gap),
+                      Expanded(child: tile(i, null)),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return SizedBox(
+              height: 178,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: days.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => tile(i, 82),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 10),
         Text(

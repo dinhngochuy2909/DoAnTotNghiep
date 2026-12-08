@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
-import '../models/user.dart';
 import '../models/venue.dart';
 import '../services/auth_service.dart';
-import '../services/booking_slots.dart';
+import '../services/booking_state.dart';
 import '../services/firestore_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
+import '../widgets/booking_status_pill.dart';
+import '../widgets/venue_image_view.dart';
 import 'login_screen.dart';
 import 'visual_booking_screen.dart';
 
@@ -16,10 +19,10 @@ class BookedScreen extends StatefulWidget {
   State<BookedScreen> createState() => _BookedScreenState();
 }
 
-enum _BookingState { pending, upcoming, completed, cancelled }
+class _BookedScreenState extends State<BookedScreen> {
+  static const _filters = ['Tất cả', 'Sắp diễn ra', 'Đã hoàn tất', 'Đã hủy'];
 
-class _BookedScreenState extends State<BookedScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  int _filter = 0;
   List<BookingItem> _mine = [];
   List<Venue> _venues = [];
   bool _loading = true;
@@ -29,25 +32,8 @@ class _BookedScreenState extends State<BookedScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
     _venues = widget.allVenues;
     _load();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  static String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
-
-  /// Đơn của tài khoản này: ưu tiên uid, đơn cũ chưa có uid thì khớp theo số điện thoại (hoặc tên).
-  bool _isMine(BookingItem b, AppUser u) {
-    if (b.userId.isNotEmpty) return b.userId == u.uid;
-    final up = _digits(u.phone), bp = _digits(b.phone);
-    if (up.isNotEmpty && bp.isNotEmpty) return up == bp;
-    return b.customer.trim().toLowerCase() == u.fullName.trim().toLowerCase();
   }
 
   Future<void> _load() async {
@@ -71,36 +57,11 @@ class _BookedScreenState extends State<BookedScreen> with SingleTickerProviderSt
     setState(() {
       _failureText = failureText;
       if (results.length > 1) _venues = results[1] as List<Venue>;
-      _mine = all.where((b) => _isMine(b, user)).toList()
-        ..sort((a, b) => (_start(b) ?? b.createdAt).compareTo(_start(a) ?? a.createdAt));
+      _mine = all.where((b) => b.belongsTo(uid: user.uid, phone: user.phone, name: user.fullName)).toList()
+        ..sort((a, b) => (bookingStart(b) ?? b.createdAt).compareTo(bookingStart(a) ?? a.createdAt));
       _failed = FirestoreService.lastLoadFailed;
       _loading = false;
     });
-  }
-
-  DateTime? _start(BookingItem b) {
-    final d = BookingSlots.parseDate(b.date);
-    if (d == null) return null;
-    final r = BookingSlots.parseRanges(b.time);
-    final m = r.isEmpty ? 0 : r.map((x) => x.$1).reduce((a, b) => a < b ? a : b); // ca sớm nhất của đơn
-    return DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
-  }
-
-  DateTime? _end(BookingItem b) {
-    final d = BookingSlots.parseDate(b.date);
-    if (d == null) return null;
-    final r = BookingSlots.parseRanges(b.time);
-    final m = r.isEmpty ? 24 * 60 : r.last.$2;
-    return DateTime(d.year, d.month, d.day, 0, 0).add(Duration(minutes: m));
-  }
-
-  _BookingState _stateOf(BookingItem b) {
-    if (BookingSlots.isCancelled(b.status)) return _BookingState.cancelled;
-    final st = b.status.toLowerCase();
-    final end = _end(b);
-    if (st.contains('hoàn thành') || (end != null && end.isBefore(DateTime.now()))) return _BookingState.completed;
-    if (st.contains('chờ')) return _BookingState.pending;
-    return _BookingState.upcoming;
   }
 
   Venue? _venueOf(BookingItem b) {
@@ -111,314 +72,308 @@ class _BookedScreenState extends State<BookedScreen> with SingleTickerProviderSt
     return null;
   }
 
-  List<BookingItem> _filteredList(int tab) {
-    switch (tab) {
-      case 1:
-        return _mine.where((b) {
-          final s = _stateOf(b);
-          return s == _BookingState.upcoming || s == _BookingState.pending;
-        }).toList();
-      case 2:
-        return _mine.where((b) => _stateOf(b) == _BookingState.completed).toList();
-      case 3:
-        return _mine.where((b) => _stateOf(b) == _BookingState.cancelled).toList();
-      default:
-        return _mine;
-    }
-  }
-
-  Color _typeColor(String type) {
-    switch (type) {
-      case 'football':
-        return const Color(0xFF16A34A);
-      case 'tennis':
-        return const Color(0xFF0EA5E9);
-      case 'pickleball':
-        return const Color(0xFF8B5CF6);
-      case 'basketball':
-        return const Color(0xFFF97316);
-      default:
-        return const Color(0xFF059669);
-    }
-  }
-
-  IconData _typeIcon(String type) {
-    switch (type) {
-      case 'football':
-        return Icons.sports_soccer;
-      case 'tennis':
-      case 'pickleball':
-        return Icons.sports_tennis;
-      case 'basketball':
-        return Icons.sports_basketball;
-      default:
-        return Icons.sports;
-    }
-  }
-
-  Widget _buildStatusBadge(_BookingState status) {
-    Color bg;
-    Color fg;
-    String text;
-    IconData icon;
-    switch (status) {
-      case _BookingState.pending:
-        bg = const Color(0xFFFEF3C7);
-        fg = const Color(0xFFB45309);
-        text = 'Chờ xác nhận';
-        icon = Icons.hourglass_top_rounded;
-        break;
-      case _BookingState.upcoming:
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF15803D);
-        text = 'Đã xác nhận';
-        icon = Icons.schedule_rounded;
-        break;
-      case _BookingState.completed:
-        bg = const Color(0xFFEFF6FF);
-        fg = const Color(0xFF1D4ED8);
-        text = 'Đã hoàn thành';
-        icon = Icons.check_circle_outline_rounded;
-        break;
-      case _BookingState.cancelled:
-        bg = const Color(0xFFFEE2E2);
-        fg = const Color(0xFFB91C1C);
-        text = 'Đã hủy';
-        icon = Icons.cancel_outlined;
-        break;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
-          Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
-        ],
-      ),
-    );
+  List<BookingItem> get _shown {
+    bool match(BookingState s) => switch (_filter) {
+          1 => s == BookingState.upcoming || s == BookingState.pending,
+          2 => s == BookingState.completed,
+          3 => s == BookingState.cancelled,
+          _ => true,
+        };
+    return _mine.where((b) => match(bookingState(b))).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final wide = AppNav.isWide(context);
+    final refresh = IconButton(
+      tooltip: 'Tải lại',
+      icon: const Icon(Icons.refresh_rounded),
+      onPressed: _loading ? null : _load,
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0369A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Lịch sử đặt sân', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-        actions: [
-          IconButton(
-            tooltip: 'Tải lại',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loading ? null : _load,
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          indicatorWeight: 3,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-          tabs: const [
-            Tab(text: 'Tất cả'),
-            Tab(text: 'Sắp diễn ra'),
-            Tab(text: 'Đã hoàn tất'),
-            Tab(text: 'Đã hủy'),
-          ],
-        ),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0284C7)))
-          : TabBarView(
-              controller: _tabController,
-              children: [for (var i = 0; i < 4; i++) _buildBookingList(_filteredList(i))],
+      backgroundColor: AppColors.bg,
+      appBar: wide
+          ? AppTopNav(current: AppSection.booked, venues: AppNav.fallback(widget.allVenues))
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.ink,
+              title: const Text('Lịch sử đặt sân',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.ink)),
+              actions: [refresh],
+              shape: const Border(bottom: BorderSide(color: AppColors.line)),
             ),
-    );
-  }
-
-  Widget _buildBookingList(List<BookingItem> items) {
-    if (items.isEmpty) {
-      final loggedOut = AuthService.isGuest;
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: loggedOut ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  loggedOut ? Icons.lock_outline_rounded : (_failed ? Icons.wifi_off_rounded : Icons.event_busy_rounded),
-                  size: 48,
-                  color: loggedOut ? const Color(0xFFD97706) : Colors.grey.shade400,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                loggedOut
-                    ? 'Đăng nhập để xem lịch đặt sân'
-                    : (_failed ? 'Chưa tải được lịch đặt sân' : 'Chưa có lịch đặt sân nào'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                loggedOut
-                    ? 'Lịch đặt sân được lưu theo tài khoản của bạn.'
-                    : (_failed ? '${_failureText.isEmpty ? 'Kiểm tra kết nối mạng.' : _failureText} Bấm tải lại để thử lại.' : 'Các lịch đặt sân của bạn sẽ xuất hiện tại đây.'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.4),
-              ),
-              const SizedBox(height: 18),
-              if (loggedOut)
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                  icon: const Icon(Icons.login_rounded, size: 16),
-                  label: const Text('Đăng nhập', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  ),
-                )
-              else if (_failed)
-                OutlinedButton.icon(
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Tải lại'),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: items.length,
-        itemBuilder: (ctx, i) => _buildBookingCard(items[i]),
-      ),
-    );
-  }
-
-  Widget _buildBookingCard(BookingItem b) {
-    final venue = _venueOf(b);
-    final type = venue?.type ?? 'badminton';
-    final color = _typeColor(type);
-    final state = _stateOf(b);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = AppNav.sidePadding(constraints.maxWidth, maxWidth: 900, min: wide ? 24 : 12);
+            final items = _loading ? const <BookingItem>[] : _shown;
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(side, wide ? 24 : 12, side, 32),
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                  child: Icon(_typeIcon(type), color: color, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                if (wide)
+                  Row(
                     children: [
-                      Text(
-                        b.venueName,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      const Expanded(
+                        child: Text('Lịch sử đặt sân',
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.ink)),
                       ),
-                      const SizedBox(height: 2),
-                      Text(b.field, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+                      _buildFilters(),
+                      const SizedBox(width: 8),
+                      refresh,
                     ],
-                  ),
-                ),
-                _buildStatusBadge(state),
+                  )
+                else
+                  _buildFilters(),
+                const SizedBox(height: 16),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (items.isEmpty)
+                  _buildEmpty()
+                else
+                  for (final b in items) _buildBookingCard(b, wide),
               ],
-            ),
-            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFFF1F5F9))),
-            Row(
-              children: [
-                Expanded(child: _buildInfoItem(Icons.calendar_today_outlined, 'Ngày', b.date)),
-                Expanded(child: _buildInfoItem(Icons.access_time_rounded, 'Khung giờ', b.time)),
-              ],
-            ),
-            if (venue != null && venue.address.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _buildInfoItem(Icons.location_on_outlined, 'Địa chỉ', venue.address),
-            ],
-            const SizedBox(height: 8),
-            _buildInfoItem(Icons.payments_outlined, 'Thanh toán', b.paymentMethod),
-            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFFF1F5F9))),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Tổng tiền', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                    Text(b.amount,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0284C7))),
-                  ],
-                ),
-                if (venue != null && (state == _BookingState.completed || state == _BookingState.cancelled))
-                  ElevatedButton(
-                    onPressed: () =>
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: venue))),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0284C7),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      elevation: 0,
-                    ),
-                    child: const Text('Đặt lại sân', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  ),
-              ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildInfoItem(IconData icon, String label, String value) {
-    return Row(
+  Widget _buildFilters() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Icon(icon, size: 14, color: const Color(0xFF64748B)),
-        const SizedBox(width: 5),
-        Text('$label: ', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        for (var i = 0; i < _filters.length; i++)
+          Material(
+            color: _filter == i ? AppColors.primaryDeep : AppColors.surface,
+            shape: StadiumBorder(side: BorderSide(color: _filter == i ? AppColors.primaryDeep : AppColors.line)),
+            child: InkWell(
+              key: ValueKey('booked-filter-$i'),
+              customBorder: const StadiumBorder(),
+              onTap: () => setState(() => _filter = i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  _filters[i],
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: _filter == i ? Colors.white : AppColors.body,
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
       ],
     );
   }
 
+  BoxDecoration get _card => BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+      );
+
+  Widget _buildEmpty() {
+    final loggedOut = AuthService.isGuest;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+      decoration: _card,
+      child: Column(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+            child: Icon(
+              loggedOut ? Icons.lock_outline_rounded : (_failed ? Icons.wifi_off_rounded : Icons.event_busy_rounded),
+              color: AppColors.primaryDark,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            loggedOut
+                ? 'Đăng nhập để xem lịch đặt sân'
+                : (_failed
+                    ? 'Chưa tải được lịch đặt sân'
+                    : (_mine.isEmpty ? 'Chưa có lịch đặt sân nào' : 'Không có đơn nào ở mục này')),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            loggedOut
+                ? 'Lịch đặt sân được lưu theo tài khoản của bạn.'
+                : (_failed
+                    ? '${_failureText.isEmpty ? 'Kiểm tra kết nối mạng.' : _failureText} Bấm tải lại để thử lại.'
+                    : 'Các lịch đặt sân của bạn sẽ xuất hiện tại đây.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4),
+          ),
+          if (loggedOut) ...[
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep),
+              icon: const Icon(Icons.login_rounded, size: 16),
+              label: const Text('Đăng nhập'),
+            ),
+          ] else if (_failed) ...[
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Tải lại'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildThumbnail(Venue? venue, double size) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: venue != null
+          ? VenueImageView(imageUrl: venue.displayImage, width: size, height: size)
+          : Container(
+              width: size,
+              height: size,
+              color: AppColors.primarySoft,
+              child: const Icon(Icons.stadium_outlined, color: AppColors.primaryDark),
+            ),
+    );
+  }
+
+  Widget _buildInfo(String label, String value) {
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.muted),
+        children: [
+          TextSpan(text: '$label: '),
+          TextSpan(text: value, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.body)),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  Widget _buildBookingCard(BookingItem b, bool wide) {
+    final venue = _venueOf(b);
+    final title = Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(b.venueName, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        BookingStatusPill(bookingState(b)),
+      ],
+    );
+
+    final date = _buildInfo('Ngày', b.date);
+    final time = _buildInfo('Khung giờ', b.field.isEmpty ? b.time : '${b.time} (${b.field})');
+    final address = venue == null || venue.address.isEmpty ? null : _buildInfo('Địa chỉ', venue.address);
+    final payment = _buildInfo('Thanh toán', b.paymentMethod);
+
+    final total = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: wide ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        const Text('Tổng tiền', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+        Text(b.amount, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primaryDeep)),
+      ],
+    );
+    final again = venue == null
+        ? null
+        : FilledButton(
+            onPressed: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: venue))),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.cta,
+              foregroundColor: AppColors.ink,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+            ),
+            child: const Text('Đặt lại sân'),
+          );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: _card,
+      child: wide
+          ? Row(
+              children: [
+                _buildThumbnail(venue, 92),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: date),
+                          const SizedBox(width: 12),
+                          Expanded(child: time),
+                        ],
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: address ?? const SizedBox.shrink()),
+                          const SizedBox(width: 12),
+                          Expanded(child: payment),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    total,
+                    if (again != null) ...[const SizedBox(height: 8), again],
+                  ],
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _buildThumbnail(venue, 56),
+                    const SizedBox(width: 12),
+                    Expanded(child: title),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                date,
+                time,
+                ?address,
+                payment,
+                const Divider(height: 20),
+                Row(
+                  children: [
+                    Expanded(child: total),
+                    ?again,
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
 }

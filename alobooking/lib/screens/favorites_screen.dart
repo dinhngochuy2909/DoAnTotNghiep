@@ -2,6 +2,8 @@ import 'venue_detail_screen.dart';
 import '../widgets/venue_image_view.dart';
 import 'package:flutter/material.dart';
 import '../models/venue.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
 
 /// Màn hình YÊU THÍCH — danh sách sân yêu thích của người dùng
 class FavoritesScreen extends StatefulWidget {
@@ -25,44 +27,38 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Widget build(BuildContext context) {
     final favorites =
         widget.allVenues.where((v) => widget.favoriteIds.contains(v.id)).toList();
+    final wide = AppNav.isWide(context);
+    final side = AppNav.sidePadding(MediaQuery.sizeOf(context).width, maxWidth: 900, min: 16);
+    final count = favorites.isEmpty ? '' : ' (${favorites.length})';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0369A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Row(
-          children: [
-            const Icon(Icons.favorite, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            const Text(
-              'Sân yêu thích',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const SizedBox(width: 8),
-            if (favorites.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                    '${favorites.length}',
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
+      backgroundColor: AppColors.bg,
+      appBar: wide
+          // đang ở đúng trang yêu thích nên nút trái tim không mở thêm trang nữa
+          ? AppTopNav(venues: AppNav.fallback(widget.allVenues), onFavorites: () {})
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.ink,
+              shape: const Border(bottom: BorderSide(color: AppColors.line)),
+              title: Text(
+                'Sân yêu thích$count',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.ink),
               ),
-          ],
-        ),
-      ),
+            ),
       body: favorites.isEmpty
           ? _buildEmptyState()
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: favorites.length,
-              itemBuilder: (ctx, i) => _buildFavoriteCard(favorites[i]),
+          : ListView(
+              padding: EdgeInsets.fromLTRB(side, wide ? 28 : 16, side, 24),
+              children: [
+                if (wide) ...[
+                  Text(
+                    'Sân yêu thích$count',
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                for (final v in favorites) _buildFavoriteCard(v),
+              ],
             ),
     );
   }
@@ -74,26 +70,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.favorite_border,
-                size: 56, color: Color(0xFFEF4444)),
+            decoration: const BoxDecoration(color: AppColors.dangerSoft, shape: BoxShape.circle),
+            child: const Icon(Icons.favorite_border, size: 56, color: AppColors.danger),
           ),
           const SizedBox(height: 20),
           const Text(
             'Chưa có sân yêu thích',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A)),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Nhấn vào icon ❤️ trên thẻ sân để\nlưu vào danh sách yêu thích',
+          const Text(
+            'Nhấn vào biểu tượng trái tim trên thẻ sân để\nlưu vào danh sách yêu thích',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[500], fontSize: 14, height: 1.5),
+            style: TextStyle(color: AppColors.muted, fontSize: 14, height: 1.5),
           ),
         ],
       ),
@@ -112,25 +101,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ),
         ),
       ),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppShadows.soft,
       ),
       child: Row(
         children: [
           // Thumbnail
           ClipRRect(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadius.lg - 1)),
             child: SizedBox(
               width: 100,
               height: 100,
@@ -202,7 +186,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               widget.onToggleFavorite(venue.id);
               setState(() {});
             },
-            icon: const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 22),
+            tooltip: 'Bỏ yêu thích',
+            icon: const Icon(Icons.favorite, color: AppColors.danger, size: 22),
           ),
         ],
       ),

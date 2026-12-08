@@ -27,15 +27,15 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx2, setDialogState) {
           return AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Row(
               children: [
-                Icon(isEdit ? Icons.edit : Icons.add_circle, color: const Color(0xFF38BDF8)),
+                Icon(isEdit ? Icons.edit_outlined : Icons.add_business_outlined, color: AppColors.primaryDeep),
                 const SizedBox(width: 8),
-                Text(
-                  isEdit ? 'Chỉnh Sửa Sân Của Tôi' : 'Đăng Ký Cụm Sân Mới (Chờ Duyệt)',
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                Expanded(
+                  child: Text(
+                    isEdit ? 'Chỉnh sửa sân' : 'Đăng ký cụm sân mới',
+                    style: const TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -50,139 +50,92 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                       Container(
                         padding: const EdgeInsets.all(10),
                         margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFBBF24).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFBBF24).withValues(alpha: 0.4)),
-                        ),
+                        decoration: BoxDecoration(color: _warnBg, borderRadius: BorderRadius.circular(AppRadius.md)),
                         child: const Row(
                           children: [
-                            Icon(Icons.info_outline, color: Color(0xFFFBBF24), size: 18),
+                            Icon(Icons.info_outline_rounded, color: _warnText, size: 18),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Sân tạo mới sẽ gửi yêu cầu kiểm duyệt tới Super Admin trước khi được mở bán chính thức.',
-                                style: TextStyle(color: Color(0xFFFBBF24), fontSize: 11.5),
+                                'Sân mới sẽ được gửi cho quản trị viên duyệt trước khi mở bán.',
+                                style: TextStyle(color: _warnText, fontSize: 12),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    _dialogField('Tên Cụm Sân *', nameCtrl, 'VD: Cụm Sân Pickleball & Badminton Chùa Bộc'),
+                    _dialogField('Tên cụm sân *', nameCtrl, 'VD: Cụm Sân Pickleball & Badminton Chùa Bộc'),
                     const SizedBox(height: 10),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Môn Thể Thao *', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFF334155)),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: selectedType,
-                                    isExpanded: true,
-                                    dropdownColor: const Color(0xFF0F172A),
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                                    items: const [
-                                      DropdownMenuItem(value: 'pickleball', child: Text('🏓 Pickleball')),
-                                      DropdownMenuItem(value: 'badminton', child: Text('🏸 Cầu lông')),
-                                      DropdownMenuItem(value: 'football', child: Text('⚽ Bóng đá')),
-                                      DropdownMenuItem(value: 'tennis', child: Text('🎾 Tennis')),
-                                      DropdownMenuItem(value: 'basketball', child: Text('🏀 Bóng rổ')),
-                                    ],
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        setDialogState(() {
-                                          selectedType = val;
-                                          final list = _sampleImages[val] ?? _sampleImages['pickleball']!;
-                                          imageCtrl.text = list[0];
-                                          if (!isEdit) courtsCtrl.text = Venue.defaultCourtCount(val).toString();
-                                        });
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: _dialogDropdown(
+                            'Môn thể thao *',
+                            selectedType,
+                            const {
+                              'pickleball': 'Pickleball',
+                              'badminton': 'Cầu lông',
+                              'football': 'Bóng đá',
+                              'tennis': 'Tennis',
+                              'basketball': 'Bóng rổ',
+                            },
+                            (val) => setDialogState(() {
+                              selectedType = val;
+                              final list = _sampleImages[val] ?? _sampleImages['pickleball']!;
+                              imageCtrl.text = list[0];
+                              if (!isEdit) courtsCtrl.text = Venue.defaultCourtCount(val).toString();
+                            }),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Quận/Huyện *', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFF334155)),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: selectedDist,
-                                    isExpanded: true,
-                                    dropdownColor: const Color(0xFF0F172A),
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                                    items: {..._districts, selectedDist}.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-                                    onChanged: (val) {
-                                      if (val != null) setDialogState(() => selectedDist = val);
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: _dialogDropdown(
+                            'Quận/Huyện *',
+                            selectedDist,
+                            {for (final d in {..._districts, selectedDist}) d: d},
+                            (val) => setDialogState(() => selectedDist = val),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    _dialogField('Địa Chỉ Cụ Thể *', addressCtrl, 'VD: 18 Chùa Bộc, Đống Đa, Hà Nội'),
+                    _dialogField('Địa chỉ cụ thể *', addressCtrl, 'VD: 18 Chùa Bộc, Đống Đa, Hà Nội'),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(child: _dialogField('Giá Thuê/Giờ *', priceCtrl, '120k - 220k/h')),
+                        Expanded(child: _dialogField('Giá thuê/giờ *', priceCtrl, '120k - 220k/h')),
                         const SizedBox(width: 10),
-                        Expanded(child: _dialogField('Giờ Mở Cửa', hoursCtrl, '06:00 – 23:00')),
+                        Expanded(child: _dialogField('Giờ mở cửa', hoursCtrl, '06:00 – 23:00')),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    _dialogField('Số Sân Con Trong Cụm (1–30) *', courtsCtrl, 'VD: 8'),
+                    _dialogField('Số sân con trong cụm (1–30) *', courtsCtrl, 'VD: 8'),
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Hình Ảnh Sân *', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                        const Text('Hình ảnh sân *', style: TextStyle(color: AppColors.muted, fontSize: 12)),
                         if (imageCtrl.text.startsWith('data:image'))
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text('✓ Đã tải từ máy', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_rounded, size: 14, color: _okText),
+                              SizedBox(width: 4),
+                              Text('Đã tải từ máy', style: TextStyle(color: _okText, fontSize: 11, fontWeight: FontWeight.w700)),
+                            ],
                           ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       child: Stack(
                         children: [
                           Container(
                             height: 120,
                             width: double.infinity,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.lineSoft,
                             child: VenueImageView(
                               imageUrl: imageCtrl.text,
                               fit: BoxFit.cover,
@@ -197,7 +150,7 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                               child: const Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  CircularProgressIndicator(color: Color(0xFF38BDF8), strokeWidth: 2),
+                                  CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                   SizedBox(height: 6),
                                   Text('Đang tải và tối ưu ảnh...', style: TextStyle(color: Colors.white, fontSize: 11)),
                                 ],
@@ -212,7 +165,7 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                     Row(
                       children: [
                         Expanded(
-                          child: ElevatedButton.icon(
+                          child: FilledButton.icon(
                             onPressed: isUploadingImage
                                 ? null
                                 : () async {
@@ -228,30 +181,16 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                                       setDialogState(() => isUploadingImage = false);
                                     }
                                   },
-                            icon: const Icon(Icons.upload_file, size: 16),
-                            label: const Text(
-                              '📁 TẢI ẢNH TỪ MÁY TÍNH',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0284C7),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
+                            icon: const Icon(Icons.upload_file_rounded, size: 16),
+                            label: const Text('Tải ảnh từ máy', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDark),
                           ),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           onPressed: () => setDialogState(() => showUrlField = !showUrlField),
-                          icon: Icon(showUrlField ? Icons.close : Icons.link, size: 14),
-                          label: Text(showUrlField ? 'Ẩn URL' : 'Dán URL', style: const TextStyle(fontSize: 11)),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF94A3B8),
-                            side: const BorderSide(color: Color(0xFF475569)),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                          icon: Icon(showUrlField ? Icons.close_rounded : Icons.link_rounded, size: 14),
+                          label: Text(showUrlField ? 'Ẩn URL' : 'Dán URL', style: const TextStyle(fontSize: 12)),
                         ),
                       ],
                     ),
@@ -260,13 +199,10 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                       const SizedBox(height: 6),
                       TextField(
                         controller: imageCtrl,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                        style: const TextStyle(color: AppColors.ink, fontSize: 12),
                         decoration: InputDecoration(
                           hintText: 'Dán đường dẫn URL ảnh...',
-                          hintStyle: const TextStyle(color: Color(0xFF64748B)),
-                          filled: true,
-                          fillColor: const Color(0xFF0F172A),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           isDense: true,
                         ),
@@ -281,7 +217,7 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text('Chọn mẫu: ', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                        const Text('Chọn mẫu: ', style: TextStyle(color: AppColors.muted, fontSize: 11)),
                         ...(_sampleImages[selectedType] ?? _sampleImages['pickleball']!).asMap().entries.map((entry) {
                           final idx = entry.key;
                           final url = entry.value;
@@ -291,11 +227,11 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                             child: ActionChip(
                               label: Text('Mẫu ${idx + 1}', style: TextStyle(
                                 fontSize: 10,
-                                color: isSelected ? const Color(0xFF38BDF8) : Colors.white70,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                color: isSelected ? AppColors.primaryDeep : AppColors.body,
+                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                               )),
                               onPressed: () => setDialogState(() => imageCtrl.text = url),
-                              backgroundColor: isSelected ? const Color(0xFF0284C7).withValues(alpha: 0.3) : const Color(0xFF0F172A),
+                              backgroundColor: isSelected ? AppColors.primarySoft : AppColors.surface,
                             ),
                           );
                         }),
@@ -308,9 +244,10 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Hủy', style: TextStyle(color: Color(0xFF94A3B8))),
+                child: const Text('Hủy'),
               ),
-              ElevatedButton(
+              FilledButton(
+                key: const ValueKey('owner-venue-save'),
                 onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty || addressCtrl.text.trim().isEmpty) {
                     _showToast('Vui lòng nhập tên cụm sân và địa chỉ!', isError: true);
@@ -379,11 +316,8 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0EA5E9),
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(isEdit ? 'Lưu & Gửi Duyệt' : 'Gửi Đăng Ký Sân'),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep),
+                child: Text(isEdit ? 'Lưu & gửi duyệt' : 'Gửi đăng ký'),
               ),
             ],
           );
@@ -396,52 +330,84 @@ extension _OwnerVenueDialogs on _OwnerScreenState {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Xác Nhận Xóa Sân', style: TextStyle(color: Colors.white, fontSize: 16)),
+        title: const Text('Xóa sân này?', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w800)),
         content: Text('Bạn có chắc chắn muốn xóa "${v.name}" khỏi danh sách sân của mình?',
-            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
+            style: const TextStyle(color: AppColors.body, fontSize: 13.5)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: Color(0xFF94A3B8))),
+            child: const Text('Giữ lại'),
           ),
-          ElevatedButton(
+          FilledButton(
+            key: const ValueKey('owner-venue-confirm-delete'),
             onPressed: () async {
-              await FirestoreService.deleteVenue(v.id);
+              final deleted = await FirestoreService.deleteVenue(v.id);
               if (!mounted || !ctx.mounted) return;
-              setState(() => _allVenues.removeWhere((item) => item.id == v.id));
               Navigator.pop(ctx);
-              _showToast('Đã xóa sân ${v.name}!', isError: true);
+              if (!deleted) {
+                _showToast('Không xóa được sân ${v.name}. Kiểm tra kết nối rồi thử lại.', isError: true);
+                return;
+              }
+              setState(() => _allVenues.removeWhere((item) => item.id == v.id));
+              _showToast('Đã xóa sân ${v.name}.');
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Xóa Sân', style: TextStyle(color: Colors.white)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Xóa sân'),
           ),
         ],
       ),
     );
   }
 
-  Widget _dialogField(String label, TextEditingController ctrl, String hint) {
+  Widget _dialogDropdown(String label, String value, Map<String, String> items, ValueChanged<String> onChanged) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         const SizedBox(height: 4),
         Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF334155)),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColors.line),
           ),
-          child: TextField(
-            controller: ctrl,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              style: const TextStyle(color: AppColors.ink, fontSize: 13, fontFamily: AppTheme.fontFamily),
+              items: [for (final e in items.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: (val) {
+                if (val != null) onChanged(val);
+              },
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dialogField(String label, TextEditingController ctrl, String hint) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: color),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+        const SizedBox(height: 4),
+        TextField(
+          controller: ctrl,
+          style: const TextStyle(color: AppColors.ink, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(color: AppColors.faint, fontSize: 12),
+            isDense: true,
+            enabledBorder: border(AppColors.line),
+            focusedBorder: border(AppColors.primary),
+            border: border(AppColors.line),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           ),
         ),
       ],

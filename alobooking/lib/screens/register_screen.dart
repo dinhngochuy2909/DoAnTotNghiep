@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/auth_shell.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
 
@@ -10,7 +12,7 @@ class RegisterScreen extends StatefulWidget {
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProviderStateMixin {
+class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -21,25 +23,6 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreeTerms = false;
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  late Animation<Offset> _slideAnim;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _fadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-    );
-    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
-    );
-    _animController.forward();
-  }
 
   @override
   void dispose() {
@@ -48,7 +31,6 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _animController.dispose();
     super.dispose();
   }
 
@@ -94,9 +76,9 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: const Color(0xFFEF4444),
+        backgroundColor: AppColors.danger,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         margin: const EdgeInsets.all(16),
       ),
     );
@@ -112,261 +94,126 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: const Color(0xFF0284C7),
+        backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    required String? Function(String?) validator,
+    TextInputType? keyboardType,
+    bool obscure = false,
+    VoidCallback? onToggleObscure,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuthLabel(label),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            obscureText: obscure,
+            style: const TextStyle(fontSize: 14, color: AppColors.ink),
+            decoration: authInput(
+              hint,
+              suffixIcon: onToggleObscure == null
+                  ? null
+                  : IconButton(
+                      tooltip: obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                      onPressed: onToggleObscure,
+                      icon: Icon(
+                        obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        color: AppColors.faint,
+                        size: 20,
+                      ),
+                    ),
+            ),
+            validator: validator,
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final isWide = screenSize.width > 700;
-
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0C4A6E),
-              Color(0xFF075985),
-              Color(0xFF0369A1),
-              Color(0xFF0284C7),
-            ],
-            stops: [0.0, 0.3, 0.6, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: FadeTransition(
-                opacity: _fadeAnim,
-                child: SlideTransition(
-                  position: _slideAnim,
-                  child: Container(
-                    constraints: BoxConstraints(maxWidth: isWide ? 480 : double.infinity),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // ===== LOGO & BRANDING =====
-                        _buildLogo(),
-                        const SizedBox(height: 28),
-
-                        // ===== REGISTER CARD =====
-                        _buildRegisterCard(),
-
-                        const SizedBox(height: 20),
-
-                        // ===== LOGIN LINK =====
-                        _buildLoginLink(),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLogo() {
-    return Column(
-      children: [
-        Container(
-          width: 70,
-          height: 70,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.4),
-                blurRadius: 30,
-                spreadRadius: 5,
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.sports_tennis,
-            color: Colors.white,
-            size: 36,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'ALOBOOKING',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-            letterSpacing: 3,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRegisterCard() {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
+    const link = TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w700);
+    return AuthShell(
       child: Form(
         key: _formKey,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Title
-            Text(
-              'Tạo tài khoản',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
+            const Text('Tạo tài khoản', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink)),
             const SizedBox(height: 4),
-            Text(
-              'Đăng ký để đặt sân nhanh chóng',
-              style: TextStyle(
-                fontSize: 14,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            // Full Name
-            _buildLabel('Họ và tên'),
-            const SizedBox(height: 6),
-            TextFormField(
+            const Text('Đăng ký để đặt sân nhanh chóng', style: TextStyle(fontSize: 14, color: AppColors.muted)),
+            const SizedBox(height: 24),
+            _field(
+              label: 'Họ và tên',
               controller: _fullNameController,
-              style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B)),
-              decoration: _inputDecoration(
-                hint: 'Nguyễn Văn A',
-                icon: Icons.person_outline,
-              ),
+              hint: 'Nguyễn Văn A',
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Vui lòng nhập họ tên';
                 if (val.length < 2) return 'Họ tên quá ngắn';
                 return null;
               },
             ),
-            const SizedBox(height: 14),
-
-            // Email
-            _buildLabel('Email'),
-            const SizedBox(height: 6),
-            TextFormField(
+            _field(
+              label: 'Email',
               controller: _emailController,
+              hint: 'ban@email.com',
               keyboardType: TextInputType.emailAddress,
-              style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B)),
-              decoration: _inputDecoration(
-                hint: 'example@email.com',
-                icon: Icons.email_outlined,
-              ),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Vui lòng nhập email';
                 if (!val.contains('@') || !val.contains('.')) return 'Email không hợp lệ';
                 return null;
               },
             ),
-            const SizedBox(height: 14),
-
-            // Phone
-            _buildLabel('Số điện thoại'),
-            const SizedBox(height: 6),
-            TextFormField(
+            _field(
+              label: 'Số điện thoại',
               controller: _phoneController,
+              hint: '0987 654 321',
               keyboardType: TextInputType.phone,
-              style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B)),
-              decoration: _inputDecoration(
-                hint: '0987 654 321',
-                icon: Icons.phone_outlined,
-              ),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Vui lòng nhập SĐT';
                 if (val.length < 9) return 'SĐT không hợp lệ';
                 return null;
               },
             ),
-            const SizedBox(height: 14),
-
-            // Password
-            _buildLabel('Mật khẩu'),
-            const SizedBox(height: 6),
-            TextFormField(
+            _field(
+              label: 'Mật khẩu',
               controller: _passwordController,
-              obscureText: _obscurePassword,
-              style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B)),
-              decoration: _inputDecoration(
-                hint: '••••••••',
-                icon: Icons.lock_outline,
-              ).copyWith(
-                suffixIcon: IconButton(
-                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                    color: const Color(0xFF94A3B8),
-                    size: 20,
-                  ),
-                ),
-              ),
+              hint: '••••••••',
+              obscure: _obscurePassword,
+              onToggleObscure: () => setState(() => _obscurePassword = !_obscurePassword),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Vui lòng nhập mật khẩu';
                 if (val.length < 6) return 'Mật khẩu ít nhất 6 ký tự';
                 return null;
               },
             ),
-            const SizedBox(height: 14),
-
-            // Confirm Password
-            _buildLabel('Xác nhận mật khẩu'),
-            const SizedBox(height: 6),
-            TextFormField(
+            _field(
+              label: 'Xác nhận mật khẩu',
               controller: _confirmPasswordController,
-              obscureText: _obscureConfirm,
-              style: TextStyle(fontSize: 14, color: const Color(0xFF1E293B)),
-              decoration: _inputDecoration(
-                hint: '••••••••',
-                icon: Icons.lock_outline,
-              ).copyWith(
-                suffixIcon: IconButton(
-                  onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
-                  icon: Icon(
-                    _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                    color: const Color(0xFF94A3B8),
-                    size: 20,
-                  ),
-                ),
-              ),
+              hint: '••••••••',
+              obscure: _obscureConfirm,
+              onToggleObscure: () => setState(() => _obscureConfirm = !_obscureConfirm),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Vui lòng xác nhận mật khẩu';
                 if (val != _passwordController.text) return 'Mật khẩu không khớp';
                 return null;
               },
             ),
-            const SizedBox(height: 16),
-
-            // Terms & Conditions Checkbox
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -376,37 +223,23 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
                   child: Checkbox(
                     value: _agreeTerms,
                     onChanged: (val) => setState(() => _agreeTerms = val ?? false),
-                    activeColor: const Color(0xFF0284C7),
+                    activeColor: AppColors.primaryDark,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    side: const BorderSide(color: AppColors.faint),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: GestureDetector(
                     onTap: () => setState(() => _agreeTerms = !_agreeTerms),
-                    child: RichText(
-                      text: TextSpan(
-                        style: TextStyle(fontSize: 12.5, color: const Color(0xFF64748B)),
+                    child: const Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontSize: 12.5, height: 1.4, color: AppColors.muted),
                         children: [
-                          const TextSpan(text: 'Tôi đồng ý với '),
-                          TextSpan(
-                            text: 'Điều khoản sử dụng',
-                            style: TextStyle(
-                              color: const Color(0xFF0284C7),
-                              fontWeight: FontWeight.w600,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                          const TextSpan(text: ' và '),
-                          TextSpan(
-                            text: 'Chính sách bảo mật',
-                            style: TextStyle(
-                              color: const Color(0xFF0284C7),
-                              fontWeight: FontWeight.w600,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
+                          TextSpan(text: 'Tôi đồng ý với '),
+                          TextSpan(text: 'Điều khoản sử dụng', style: link),
+                          TextSpan(text: ' và '),
+                          TextSpan(text: 'Chính sách bảo mật', style: link),
                         ],
                       ),
                     ),
@@ -414,128 +247,16 @@ class _RegisterScreenState extends State<RegisterScreen> with SingleTickerProvid
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-
-            // Register Button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleRegister,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.6),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : Text(
-                        'ĐĂNG KÝ',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-              ),
+            const SizedBox(height: 20),
+            AuthSubmitButton(label: 'Đăng ký', loading: _isLoading, onPressed: _handleRegister),
+            const SizedBox(height: 14),
+            AuthSwitchLine(
+              question: 'Đã có tài khoản?',
+              action: 'Đăng nhập',
+              onTap: () => Navigator.of(context).pushReplacement(authRoute(const LoginScreen())),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildLoginLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          'Đã có tài khoản? ',
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.white.withValues(alpha: 0.8),
-          ),
-        ),
-        GestureDetector(
-          onTap: () {
-            Navigator.of(context).pushReplacement(
-              PageRouteBuilder(
-                pageBuilder: (_, _, _) => const LoginScreen(),
-                transitionsBuilder: (_, animation, _, child) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(-1.0, 0.0),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-                    child: child,
-                  );
-                },
-                transitionDuration: const Duration(milliseconds: 400),
-              ),
-            );
-          },
-          child: Text(
-            'Đăng nhập',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF7DD3FC),
-              decoration: TextDecoration.underline,
-              decorationColor: const Color(0xFF7DD3FC),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: const Color(0xFF334155),
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration({required String hint, required IconData icon}) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: const Color(0xFFCBD5E1), fontSize: 14),
-      prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 20),
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFEF4444)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
       ),
     );
   }

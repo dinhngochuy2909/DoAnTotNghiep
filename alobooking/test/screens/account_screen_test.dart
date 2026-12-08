@@ -1,13 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:alobooking/models/user.dart';
 import 'package:alobooking/screens/account_screen.dart';
 import 'package:alobooking/services/auth_service.dart';
 
-// Màn "Tài khoản" viết theo bố cục máy tính (thanh bên 320 + khung nội dung 460). Trong khung điện thoại
-// 430px, khung nội dung chỉ còn ~110px nên chữ bị xếp mỗi dòng một ký tự. Ở màn hẹp phải là một cột cuộn.
+// Màn "Tài khoản": máy tính có thanh điều hướng trên và hai cột; điện thoại là một cột cuộn có thanh dưới.
+// Trong khung 430px, thẻ phải trải hết chiều rộng, không bị bóp đến mức chữ xếp mỗi dòng một ký tự.
 
 Future<void> _loadFont() async {
   final f = File('C:/Windows/Fonts/segoeui.ttf');
@@ -54,10 +58,54 @@ void main() {
     });
   }
 
-  testWidgets('Máy tính 1440px: vẫn hai khung (thanh bên 320 + thẻ 460), không lỗi', (tester) async {
+  testWidgets('Máy tính 1440px: thẻ nằm giữa dưới thanh điều hướng, không lỗi', (tester) async {
     final errors = await _open(tester, const Size(1440, 900));
     final msg = find.textContaining('Bạn chưa đăng nhập');
-    expect(tester.getTopLeft(msg).dx, greaterThan(320), reason: 'thẻ tài khoản nằm ở khung bên phải');
+    expect(tester.getTopLeft(msg).dx, greaterThan(320), reason: 'nội dung không kéo hết chiều rộng màn hình');
+    expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
     expect(errors, isEmpty);
   });
+
+  for (final size in const [Size(360, 800), Size(1440, 900)]) {
+    testWidgets('Đã đăng nhập ${size.width.toInt()}px: hiện lịch sắp tới, thông báo và thông tin', (tester) async {
+      AuthService.setCurrentUserForTest(
+          AppUser(uid: 'u1', fullName: 'Khách Thử', email: 'k@example.com', phone: '0900000000'));
+      final next = DateTime.now().add(const Duration(days: 2));
+      final date = '${next.day.toString().padLeft(2, '0')}/${next.month.toString().padLeft(2, '0')}/${next.year}';
+      Map<String, dynamic> doc(String path, Map<String, String> fields) => {
+            'document': {
+              'name': 'x/$path',
+              'fields': {for (final e in fields.entries) e.key: {'stringValue': e.value}},
+            }
+          };
+      final fake = MockClient((request) async {
+        final body = request.body.contains('"notifications"')
+            ? [doc('notifications/n1', {'userId': 'u1', 'title': 'Đơn đã xác nhận', 'message': 'Hẹn gặp ở sân'})]
+            : [
+                doc('bookings/BK-1', {
+                  'venueName': 'Sân thử',
+                  'field': 'Sân 2',
+                  'date': date,
+                  'time': '18:00 - 19:00',
+                  'status': 'Đã xác nhận',
+                  'userId': 'u1',
+                })
+              ];
+        return http.Response.bytes(utf8.encode(jsonEncode(body)), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      });
+
+      late List<String> errors;
+      await http.runWithClient(() async {
+        errors = await _open(tester, size);
+        await tester.pumpAndSettle();
+      }, () => fake);
+
+      expect(find.text('Sân thử'), findsOneWidget);
+      expect(find.text('Đơn đã xác nhận'), findsOneWidget);
+      expect(find.text('k@example.com'), findsOneWidget);
+      expect(find.text('Cá nhân hóa trải nghiệm'), findsOneWidget);
+      expect(errors, isEmpty);
+    });
+  }
 }

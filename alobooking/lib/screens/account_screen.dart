@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import '../models/notification_item.dart';
 import '../models/venue.dart';
 import '../services/auth_service.dart';
-import '../models/notification_item.dart';
+import '../services/booking_state.dart';
 import '../services/firestore_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
+import '../widgets/booking_status_pill.dart';
 import 'booked_screen.dart';
 import 'explore_screen.dart';
 import 'featured_screen.dart';
-import 'map_screen.dart';
 import 'login_screen.dart';
+import 'map_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   final List<Venue> venues;
@@ -18,544 +22,506 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  String _selectedMenu = 'settings';
-
-  // Cá nhân hóa thông tin người chơi
-  String _preferredDistrict = 'Đống Đa';
-  String _favoriteSport = 'Pickleball';
-  String _skillLevel = 'Phong trào (Khá)';
-
-  final List<String> _districts = [
+  static const _districts = [
     'Đống Đa', 'Cầu Giấy', 'Ba Đình', 'Hoàn Kiếm', 'Thanh Xuân', 'Hai Bà Trưng', 'Tây Hồ', 'Nam Từ Liêm'
   ];
+  static const _sports = ['Pickleball', 'Cầu lông', 'Bóng đá', 'Tennis', 'Bóng rổ'];
+  static const _levels = ['Mới tập chơi', 'Phong trào (Cơ bản)', 'Phong trào (Khá)', 'Bán chuyên', 'Chuyên nghiệp'];
 
-  final List<String> _sports = ['Pickleball', 'Cầu lông', 'Bóng đá', 'Tennis', 'Bóng rổ'];
-  final List<String> _levels = ['Mới tập chơi', 'Phong trào (Cơ bản)', 'Phong trào (Khá)', 'Bán chuyên', 'Chuyên nghiệp'];
+  // Cá nhân hóa thông tin người chơi
+  String _district = 'Đống Đa';
+  String _sport = 'Pickleball';
+  String _level = 'Phong trào (Khá)';
 
-  void _showPersonalizationDialog() {
-    String tempDist = _preferredDistrict;
-    String tempSport = _favoriteSport;
-    String tempLevel = _skillLevel;
+  /// Khu vực đã bấm lưu, ghi dưới tên; chưa lưu thì không đoán thay người dùng.
+  String? _savedDistrict;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.tune, color: Color(0xFF0369A1)),
-              SizedBox(width: 8),
-              Text('Cá nhân hóa trải nghiệm', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            ],
-          ),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('📍 Khu vực thường chơi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: tempDist,
-                  items: _districts.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-                  onChanged: (val) => setDialogState(() => tempDist = val!),
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 14),
+  List<BookingItem> _upcoming = [];
+  List<NotificationItem> _notifications = [];
+  bool _loading = false;
+  bool _failed = false;
 
-                const Text('🏸 Môn thể thao yêu thích', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: tempSport,
-                  items: _sports.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                  onChanged: (val) => setDialogState(() => tempSport = val!),
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 14),
+  bool get _signedIn => AuthService.currentUser != null && !AuthService.isGuest;
 
-                const Text('🏆 Trình độ chơi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: tempLevel,
-                  items: _levels.map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
-                  onChanged: (val) => setDialogState(() => tempLevel = val!),
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    isDense: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Hủy', style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0369A1),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                setState(() {
-                  _preferredDistrict = tempDist;
-                  _favoriteSport = tempSport;
-                  _skillLevel = tempLevel;
-                });
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Đã cập nhật gu thể thao cá nhân hóa thành công!')),
-                );
-              },
-              child: const Text('Lưu thông tin'),
-            ),
-          ],
-        ),
-      ),
+  @override
+  void initState() {
+    super.initState();
+    if (_signedIn) {
+      _loading = true;
+      _load();
+    }
+  }
+
+  /// Lịch sắp tới của chính tài khoản này và thông báo, mỗi thứ chỉ một lần truy vấn theo uid.
+  Future<void> _load() async {
+    final user = AuthService.currentUser!;
+    FirestoreService.lastLoadFailed = false;
+    final bookings = FirestoreService.getBookings();
+    final notifications = FirestoreService.getNotifications();
+    final all = await bookings;
+    final failed = FirestoreService.lastLoadFailed;
+    final inbox = await notifications;
+    if (!mounted) return;
+    final upcoming = all.where((b) {
+      if (!b.belongsTo(uid: user.uid, phone: user.phone, name: user.fullName)) return false;
+      final state = bookingState(b);
+      return state == BookingState.upcoming || state == BookingState.pending;
+    }).toList()
+      ..sort((a, b) => (bookingStart(a) ?? a.createdAt).compareTo(bookingStart(b) ?? b.createdAt));
+    setState(() {
+      _upcoming = upcoming;
+      _notifications = inbox;
+      _failed = failed;
+      _loading = false;
+    });
+  }
+
+  void _openBooked() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => BookedScreen(allVenues: widget.venues)));
+  }
+
+  void _openLogin() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+  }
+
+  void _savePreferences() {
+    setState(() => _savedDistrict = _district);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Đã cập nhật gu thể thao cá nhân hóa thành công!')),
     );
   }
 
-  void _showNotificationsDialog() async {
-    final me = AuthService.currentUser;
-    final notifs = me == null || AuthService.isGuest
-        ? <NotificationItem>[]
-        : await FirestoreService.getNotifications();
-    if (!mounted) return;
+  /// "Hôm nay · 16:15", "Hôm qua · 09:30", còn lại "03/12 · 09:30".
+  static String _when(DateTime t) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day).difference(DateTime(t.year, t.month, t.day)).inDays;
+    final day = days == 0 ? 'Hôm nay' : (days == 1 ? 'Hôm qua' : '${two(t.day)}/${two(t.month)}');
+    return '$day · ${two(t.hour)}:${two(t.minute)}';
+  }
 
-    showDialog(
+  void _showAllNotifications() {
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.notifications_active, color: Color(0xFFF59E0B)),
-            SizedBox(width: 8),
-            Text('Hộp thư thông báo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          ],
-        ),
+        title: const Text('Hộp thư thông báo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
         content: SizedBox(
           width: 480,
           height: 380,
-          child: notifs.isEmpty
-              ? const Center(child: Text('Không có thông báo mới.'))
-              : ListView.separated(
-                  itemCount: notifs.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, idx) {
-                    final n = notifs[idx];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF0369A1).withValues(alpha: 0.12),
-                        child: const Icon(Icons.sports, color: Color(0xFF0369A1), size: 18),
-                      ),
-                      title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      subtitle: Text(n.message, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-                      contentPadding: EdgeInsets.zero,
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng'),
+          child: ListView.separated(
+            itemCount: _notifications.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (_, i) => _notificationRow(_notifications[i], full: true),
           ),
-        ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng'))],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService.currentUser;
-    final userName = user?.fullName.isNotEmpty == true ? user!.fullName : 'Khách vãng lai';
-    final userEmail = user?.email.isNotEmpty == true ? user!.email : 'Chưa đăng nhập tài khoản';
-    // Điện thoại / cửa sổ hẹp: thanh bên rộng 320 + khung nội dung không đủ chỗ, dồn thành một cột cuộn
-    final narrow = MediaQuery.of(context).size.width < 760;
-
+    final wide = AppNav.isWide(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF075985), // Dark green background like screenshot
-      body: narrow
-          ? _buildSidebar(userName, userEmail, narrow: true)
-          : Row(
-              children: [
-                _buildSidebar(userName, userEmail, narrow: false),
-
-                // ─── RIGHT CONTENT PANE (HIỂN THỊ CHUẨN XÁC NỘI DUNG ỨNG DỤNG CÓ GÌ MỚI) ───
-                Expanded(
-                  child: Container(
-                    color: const Color(0xFF075985), // Dark green background from screenshot
-                    child: _buildRightPaneContent(),
-                  ),
-                ),
-              ],
-            ),
-
-      // Bottom Navigation Bar
-      bottomNavigationBar: Container(
-        height: 60,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _bottomNavItem(Icons.home_outlined, 'Trang chủ', () => Navigator.pop(context)),
-            _bottomNavItem(Icons.location_on_outlined, 'Bản đồ', () {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MapScreen(venues: widget.venues)));
-            }),
-            _bottomNavItemCenter(Icons.article_outlined, 'Khám phá', () {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ExploreScreen(venues: widget.venues)));
-            }),
-            _bottomNavItem(Icons.local_fire_department_outlined, 'Nổi bật', () {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => FeaturedScreen(venues: widget.venues)));
-            }),
-            _bottomNavItem(Icons.person, 'Tài khoản', () {}, isActive: true),
-          ],
+      backgroundColor: AppColors.bg,
+      appBar: wide
+          ? AppTopNav(current: AppSection.account, venues: AppNav.fallback(widget.venues))
+          : null,
+      bottomNavigationBar: wide ? null : _buildBottomNav(),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = AppNav.sidePadding(
+              constraints.maxWidth,
+              maxWidth: _signedIn ? 960 : 560,
+              min: wide ? 24 : 12,
+            );
+            final content = !_signedIn
+                ? [_buildProfile(), const SizedBox(height: 16), _buildGuestCard()]
+                : [
+                    _buildProfile(),
+                    const SizedBox(height: 16),
+                    if (wide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: Column(
+                              children: [_buildBookings(), const SizedBox(height: 16), _buildPreferences()],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              children: [_buildNotifications(), const SizedBox(height: 16), _buildInfo()],
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      _buildBookings(),
+                      const SizedBox(height: 12),
+                      _buildNotifications(),
+                      const SizedBox(height: 12),
+                      _buildPreferences(),
+                      const SizedBox(height: 12),
+                      _buildInfo(),
+                    ],
+                  ];
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(side, wide ? 24 : 12, side, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: content),
+            );
+          },
         ),
       ),
     );
   }
 
-  /// Thanh bên (hồ sơ, lối tắt, menu). Màn hình hẹp (điện thoại) dùng một cột cuộn full chiều rộng.
-  Widget _buildSidebar(String userName, String userEmail, {required bool narrow}) {
+  Widget _card({required Widget child, String? title, Widget? action}) {
     return Container(
-            width: narrow ? null : 320,
-            color: const Color(0xFFF8FAFC),
-            child: Column(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) ...[
+            Row(
               children: [
-                // Header Profile Card
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
-                  color: const Color(0xFF075985),
-                  child: Column(
-                    children: [
-                      // User Info Row
-                      InkWell(
-                        onTap: _showPersonalizationDialog,
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: AuthService.isGuest ? const Color(0xFFFEF3C7) : const Color(0xFFFEF08A),
-                                child: Text(AuthService.isGuest ? '👀' : '👦', style: const TextStyle(fontSize: 22)),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      userName,
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                                    ),
-                                    Text(
-                                      userEmail,
-                                      style: const TextStyle(color: Colors.white70, fontSize: 11),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(Icons.chevron_right, color: Colors.white70),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                Expanded(
+                  child: Text(title,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                ),
+                ?action,
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
 
-                      // Hạng thành viên badge / Vai trò
+  Widget _linkButton(String label, VoidCallback onTap) => TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primaryDark,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text(label),
+      );
+
+  static const _muted = TextStyle(fontSize: 13, height: 1.5, color: AppColors.muted);
+
+  Widget _buildProfile() {
+    final user = AuthService.currentUser;
+    final name = _signedIn && user!.fullName.trim().isNotEmpty ? user.fullName.trim() : 'Khách vãng lai';
+    final role = !_signedIn
+        ? 'Khách xem sân (chỉ xem)'
+        : AuthService.isAdmin
+            ? 'Quản trị viên AloBooking'
+            : AuthService.isOwner
+                ? 'Chủ sân trên AloBooking'
+                : 'Thành viên AloBooking';
+    final subtitle = _savedDistrict == null ? role : '$role · $_savedDistrict, Hà Nội';
+
+    final action = _signedIn
+        ? FilledButton(
+            onPressed: _openBooked,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primarySoft,
+              foregroundColor: AppColors.primaryDeep,
+            ),
+            child: const Text('Xem lịch đã đặt'),
+          )
+        : FilledButton(
+            onPressed: _openLogin,
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep),
+            child: const Text('Đăng nhập / Đăng ký'),
+          );
+
+    final identity = Row(
+      children: [
+        if (_signedIn)
+          InitialsAvatar(name: name, size: 56)
+        else
+          const CircleAvatar(
+            radius: 28,
+            backgroundColor: AppColors.primarySoft,
+            child: Icon(Icons.person_outline_rounded, color: AppColors.primaryDeep, size: 28),
+          ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              Text(subtitle, style: _muted),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return _card(
+      child: LayoutBuilder(
+        builder: (_, constraints) => constraints.maxWidth < 440
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [identity, const SizedBox(height: 12), action],
+              )
+            : Row(children: [Expanded(child: identity), const SizedBox(width: 12), action]),
+      ),
+    );
+  }
+
+  Widget _buildGuestCard() {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Bạn chưa đăng nhập. Đăng nhập để đặt sân và xem lịch sử đặt sân.', style: _muted),
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _openLogin,
+              icon: const Icon(Icons.login_rounded, size: 18),
+              label: const Text('Đăng nhập'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookings() {
+    return _card(
+      title: 'Lịch đã đặt',
+      action: _linkButton('Xem tất cả', _openBooked),
+      child: _loading
+          ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+          : _upcoming.isEmpty
+              ? Text(_failed ? 'Chưa tải được lịch đặt sân.' : 'Bạn chưa có lịch sắp tới.', style: _muted)
+              : Column(
+                  children: [
+                    for (final b in _upcoming.take(3))
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AuthService.isGuest ? const Color(0xFFB45309).withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AuthService.isGuest ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.2)),
+                          color: AppColors.bg,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         child: Row(
                           children: [
-                            Text(AuthService.isGuest ? '👀' : '💎', style: const TextStyle(fontSize: 13)),
-                            const SizedBox(width: 8),
-                            Text(
-                              AuthService.isGuest ? 'Khách Xem Sân (Chỉ xem)' : 'Hạng thành viên',
-                              style: TextStyle(
-                                color: AuthService.isGuest ? const Color(0xFFFDE68A) : Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(b.venueName,
+                                      style: const TextStyle(
+                                          fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                                  Text('${b.date} · ${b.time} · ${b.field}',
+                                      style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                                ],
                               ),
                             ),
-                            const Spacer(),
-                            const Icon(Icons.chevron_right, color: Colors.white70, size: 16),
+                            const SizedBox(width: 8),
+                            BookingStatusPill(bookingState(b)),
                           ],
                         ),
                       ),
-
-                      // Nút Đăng nhập/Đăng ký dành cho Khách vãng lai
-                      if (AuthService.isGuest) ...[
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                              );
-                            },
-                            icon: const Icon(Icons.login, size: 16),
-                            label: const Text('ĐĂNG NHẬP / ĐĂNG KÝ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFEF08A),
-                              foregroundColor: const Color(0xFF0369A1),
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              elevation: 2,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ),
-
-                // 4 Quick Action Buttons (Lịch đã đặt, Thông báo, Khoá học, Ưu đãi)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _quickActionButton(Icons.event_note, 'Lịch đã đặt', () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => BookedScreen(allVenues: widget.venues)));
-                      }),
-                      _quickActionButton(Icons.notifications_outlined, 'Thông báo', _showNotificationsDialog),
-                    ],
-                  ),
-                ),
-
-                // Scrollable Menu List
-                Expanded(
-                  // Material trong suốt nằm TRÊN lớp màu nền của Container, để màu chọn/hiệu ứng chạm của ListTile hiện ra
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      _menuSectionHeader('Hoạt động'),
-                      _menuTile('Lịch đã đặt', Icons.event_note_outlined, 'bookings'),
-                      _menuTile('Thông báo', Icons.notifications_outlined, 'notifications'),
-
-                      const SizedBox(height: 10),
-                      _menuSectionHeader('Hệ thống'),
-                      _menuTile('Tài khoản', Icons.person_outline, 'settings', isHighlighted: true),
-                      // Màn hình hẹp không có khung bên phải: hiện thẻ tài khoản ngay dưới menu
-                      if (narrow) _buildGenericSettingsContent(narrow: true),
-                    ],
-                    ),
-                  ),
-                ),
-
-              ],
-            ),
-          );
-  }
-
-  Widget _quickActionButton(IconData icon, String label, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 66,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          borderRadius: BorderRadius.circular(8),
-          color: const Color(0xFFF8FAFC),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: const Color(0xFF0369A1)),
-            const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _menuSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B))),
-    );
-  }
-
-  Widget _menuTile(String title, IconData icon, String key, {bool isHighlighted = false}) {
-    final isSelected = _selectedMenu == key;
-    return ListTile(
-      dense: true,
-      leading: Icon(icon, size: 18, color: isSelected ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          color: isSelected ? const Color(0xFF0369A1) : const Color(0xFF1E293B),
-        ),
-      ),
-      trailing: const Icon(Icons.chevron_right, size: 16, color: Color(0xFF94A3B8)),
-      tileColor: isSelected ? const Color(0xFFE0F2FE) : Colors.transparent,
-      onTap: () {
-        if (key == 'bookings') {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => BookedScreen(allVenues: widget.venues)));
-        } else if (key == 'notifications') {
-          _showNotificationsDialog();
-        } else {
-          setState(() => _selectedMenu = key);
-        }
-      },
-    );
-  }
-
-  Widget _buildRightPaneContent() => _buildGenericSettingsContent();
-
-
-  Widget _buildGenericSettingsContent({bool narrow = false}) {
-    final u = AuthService.currentUser;
-    final loggedIn = u != null && !AuthService.isGuest;
-    Widget line(IconData icon, String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
+  Widget _buildPreferences() {
+    Widget field(String label, String value, List<String> options, ValueChanged<String> onChanged) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(icon, size: 18, color: const Color(0xFF0369A1)),
-              const SizedBox(width: 10),
-              SizedBox(width: 90, child: Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 13))),
-              Expanded(
-                child: Text(value.isEmpty ? 'Chưa cập nhật' : value,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.body)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: value,
+                isExpanded: true,
+                items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o))],
+                onChanged: (v) => setState(() => onChanged(v!)),
+                style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 13.5, color: AppColors.ink),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
               ),
             ],
           ),
         );
-    return Center(
-      child: Container(
-        // Máy tính: thẻ rộng 460 giữa khung xanh; điện thoại: thẻ chiếm hết chiều rộng còn lại
-        width: narrow ? double.infinity : 460,
-        padding: EdgeInsets.all(narrow ? 16 : 24),
-        margin: EdgeInsets.all(narrow ? 12 : 24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: narrow ? Border.all(color: const Color(0xFFE2E8F0)) : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Tài khoản', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            const SizedBox(height: 12),
-            if (loggedIn) ...[
-              line(Icons.person_outline, 'Họ tên', u.fullName),
-              line(Icons.email_outlined, 'Email', u.email),
-              line(Icons.phone_outlined, 'Điện thoại', u.phone),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  AuthService.logout();
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                  foregroundColor: const Color(0xFFEF4444),
-                  side: const BorderSide(color: Color(0xFFEF4444)),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Đăng xuất', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ] else ...[
-              const Text('Bạn chưa đăng nhập. Đăng nhập để đặt sân và xem lịch sử đặt sân.',
-                  style: TextStyle(color: Color(0xFF64748B))),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                child: const Text('Đăng nhập'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 
-
-  Widget _bottomNavItem(IconData icon, String label, VoidCallback onTap, {bool isActive = false}) {
-    return InkWell(
-      onTap: onTap,
+    return _card(
+      title: 'Cá nhân hóa trải nghiệm',
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 22, color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B)),
-          const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 10, fontWeight: isActive ? FontWeight.bold : FontWeight.normal, color: isActive ? const Color(0xFF0369A1) : const Color(0xFF64748B))),
-        ],
-      ),
-    );
-  }
-
-  Widget _bottomNavItemCenter(IconData icon, String label, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Transform.translate(
-            offset: const Offset(0, -6),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF0369A1), width: 2),
-              ),
-              child: const Icon(Icons.article_outlined, color: Color(0xFF0369A1), size: 22),
+          field('Khu vực thường chơi', _district, _districts, (v) => _district = v),
+          field('Môn thể thao yêu thích', _sport, _sports, (v) => _sport = v),
+          field('Trình độ chơi', _level, _levels, (v) => _level = v),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              onPressed: _savePreferences,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep),
+              child: const Text('Lưu thông tin'),
             ),
           ),
-          Transform.translate(
-            offset: const Offset(0, -4),
-            child: const Text('Khám phá', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0369A1))),
+        ],
+      ),
+    );
+  }
+
+  Widget _notificationRow(NotificationItem n, {bool full = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(n.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink)),
+          Text(
+            n.message,
+            maxLines: full ? null : 2,
+            overflow: full ? null : TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.body),
+          ),
+          Text(_when(n.createdAt), style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotifications() {
+    final shown = _notifications.take(3).toList();
+    return _card(
+      title: 'Thông báo',
+      action: _notifications.length > shown.length ? _linkButton('Xem tất cả', _showAllNotifications) : null,
+      child: _loading
+          ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+          : shown.isEmpty
+              ? const Text('Không có thông báo mới.', style: _muted)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < shown.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _notificationRow(shown[i]),
+                    ],
+                  ],
+                ),
+    );
+  }
+
+  Widget _buildInfo() {
+    final u = AuthService.currentUser!;
+    Widget line(String label, String value) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text(value.isEmpty ? 'Chưa cập nhật' : value,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.ink)),
+            ],
+          ),
+        );
+    return _card(
+      title: 'Thông tin tài khoản',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line('Họ tên', u.fullName),
+          line('Email', u.email),
+          line('Điện thoại', u.phone),
+          const SizedBox(height: 4),
+          FilledButton.icon(
+            onPressed: () => AppTopNav.confirmLogout(context),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.dangerSoft,
+              foregroundColor: const Color(0xFFB91C1C),
+              minimumSize: const Size(0, 44),
+            ),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Đăng xuất'),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Thanh dưới của điện thoại, cùng kiểu với trang chủ.
+  Widget _buildBottomNav() {
+    void replace(Widget screen) =>
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => screen));
+
+    Widget item(IconData icon, String label, VoidCallback onTap, {bool selected = false}) {
+      final color = selected ? AppColors.primary : AppColors.muted;
+      return InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primarySoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Icon(icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: color)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: AppColors.surface,
+      child: Container(
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 62,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                item(Icons.home_outlined, 'Trang chủ', () => Navigator.pop(context)),
+                item(Icons.location_on_outlined, 'Bản đồ', () => replace(MapScreen(venues: widget.venues))),
+                item(Icons.article_outlined, 'Khám phá', () => replace(ExploreScreen(venues: widget.venues))),
+                item(Icons.local_fire_department_outlined, 'Nổi bật',
+                    () => replace(FeaturedScreen(venues: widget.venues))),
+                item(Icons.person_rounded, 'Tài khoản', () {}, selected: true),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -7,8 +7,9 @@ import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
 import '../services/admin_stats.dart';
 import '../services/booking_slots.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
 import 'home_screen.dart';
-import 'login_screen.dart';
 import '../widgets/venue_image_view.dart';
 import '../services/platform/image_picker_service.dart';
 
@@ -18,6 +19,8 @@ part 'owner/owner_business_tabs.dart';
 
 class OwnerScreen extends StatefulWidget {
   final List<Venue> initialVenues;
+
+  /// Mục mở đầu tiên: 0 sân của tôi, 1 doanh thu, 2 đơn đặt, 3 khách quen.
   final int initialTabIndex;
 
   const OwnerScreen({
@@ -31,6 +34,9 @@ class OwnerScreen extends StatefulWidget {
 }
 
 class _OwnerScreenState extends State<OwnerScreen> with SingleTickerProviderStateMixin {
+  /// Thứ tự hiển thị các mục; giá trị là mã mục dùng cho [OwnerScreen.initialTabIndex].
+  static const _order = [2, 0, 1, 3];
+
   late TabController _tabController;
   List<Venue> _allVenues = [];
   List<BookingItem> _allBookings = [];
@@ -41,6 +47,7 @@ class _OwnerScreenState extends State<OwnerScreen> with SingleTickerProviderStat
   String _searchVenueQuery = '';
   String _selectedStatusFilter = 'all'; // 'all' | 'approved' | 'pending' | 'rejected'
   String _searchBookingQuery = '';
+  String _bookingStatusFilter = 'all'; // 'all' | trạng thái đơn
   String _searchCustomerQuery = '';
 
   // Chủ sân hiện tại
@@ -84,13 +91,8 @@ class _OwnerScreenState extends State<OwnerScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: 4,
-      vsync: this,
-      initialIndex: (widget.initialTabIndex >= 0 && widget.initialTabIndex < 4)
-          ? widget.initialTabIndex
-          : 0,
-    );
+    final page = (widget.initialTabIndex >= 0 && widget.initialTabIndex < 4) ? widget.initialTabIndex : 0;
+    _tabController = TabController(length: 4, vsync: this, initialIndex: _order.indexOf(page));
     _allVenues = List.from(widget.initialVenues);
     _loadData();
   }
@@ -106,6 +108,7 @@ class _OwnerScreenState extends State<OwnerScreen> with SingleTickerProviderStat
     final fetchedVenues = await FirestoreService.getVenues();
     final fetchedBookings = await FirestoreService.getBookings();
     final fetchedPayments = await FirestoreService.getPayments();
+    if (!mounted) return;
     setState(() {
       if (fetchedVenues.isNotEmpty) {
         _allVenues = fetchedVenues;
@@ -126,128 +129,262 @@ class _OwnerScreenState extends State<OwnerScreen> with SingleTickerProviderStat
             Expanded(child: Text(msg)),
           ],
         ),
-        backgroundColor: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
+  void _backToApp() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+    }
+  }
+
+  Widget _page(int page) => switch (page) {
+        0 => _buildMyVenuesTab(),
+        1 => _buildRevenueTab(),
+        2 => _buildBookingsTab(),
+        _ => _buildCustomersTab(),
+      };
+
+  static String _pageLabel(int page) => switch (page) {
+        0 => 'Sân của tôi',
+        1 => 'Doanh thu & thống kê',
+        2 => 'Đơn đặt',
+        _ => 'Khách quen',
+      };
+
+  static IconData _pageIcon(int page) => switch (page) {
+        0 => Icons.stadium_outlined,
+        1 => Icons.bar_chart_rounded,
+        2 => Icons.receipt_long_outlined,
+        _ => Icons.people_alt_outlined,
+      };
+
+  /// Số nhắc việc bên cạnh mục: đơn đang chờ, số sân, số khách.
+  int _pageCount(int page) => switch (page) {
+        0 => _myVenues.length,
+        2 => _myBookings.where((b) => AdminStats.isPending(b.status)).length,
+        3 => _myCustomers.length,
+        _ => 0,
+      };
+
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0F172A),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF0EA5E9),
-          secondary: Color(0xFF38BDF8),
-          surface: Color(0xFF1E293B),
+    final wide = MediaQuery.sizeOf(context).width >= AppNav.wideBreakpoint;
+    const loading = Center(child: CircularProgressIndicator(color: AppColors.primary));
+
+    if (wide) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sidebar(),
+            Expanded(
+              child: _isLoading
+                  ? loading
+                  : AnimatedBuilder(
+                      animation: _tabController,
+                      builder: (_, _) => KeyedSubtree(
+                        key: ValueKey('owner-page-${_order[_tabController.index]}'),
+                        child: _page(_order[_tabController.index]),
+                      ),
+                    ),
+            ),
+          ],
         ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: _narrowBar(),
+      body: _isLoading
+          ? loading
+          : TabBarView(controller: _tabController, children: [for (final p in _order) _page(p)]),
+    );
+  }
+
+  Widget _brandIcon() => Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(color: AppColors.primaryDeep, borderRadius: BorderRadius.circular(10)),
+        child: const Icon(Icons.storefront_outlined, color: Colors.white, size: 20),
+      );
+
+  Widget _sidebar() {
+    Widget action(String label, IconData icon, VoidCallback onTap, {Color color = AppColors.body, Key? key}) => InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Container(
+      width: 244,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(right: BorderSide(color: AppColors.line)),
       ),
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A), // Dark slate premium theme
-        appBar: _buildOwnerAppBar(),
-        body: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: Color(0xFF0EA5E9)))
-            : TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildMyVenuesTab(),
-                  _buildRevenueTab(),
-                  _buildBookingsTab(),
-                  _buildCustomersTab(),
-                ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                child: Row(
+                  children: [
+                    _brandIcon(),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Cổng chủ sân',
+                              style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+                          Text(_currentOwnerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              Expanded(
+                child: AnimatedBuilder(
+                  animation: _tabController,
+                  builder: (_, _) => ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    children: [for (var i = 0; i < _order.length; i++) _navItem(i)],
+                  ),
+                ),
+              ),
+              const Divider(height: 1, color: AppColors.line),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  children: [
+                    action('Tải lại dữ liệu', Icons.refresh_rounded, _loadData, key: const ValueKey('owner-refresh')),
+                    action('Quay lại ứng dụng', Icons.arrow_back_rounded, _backToApp, key: const ValueKey('owner-back')),
+                    action('Đăng xuất', Icons.logout_rounded, () => AppTopNav.confirmLogout(context),
+                        color: AppColors.danger, key: const ValueKey('owner-logout')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  PreferredSizeWidget _buildOwnerAppBar() {
-    return AppBar(
-      backgroundColor: const Color(0xFF1E293B),
-      elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
-        tooltip: 'Quay lại App',
-        onPressed: () {
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context);
-          } else {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const HomeScreen()),
-            );
-          }
-        },
-      ),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
-              ),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.stadium_outlined, color: Colors.white, size: 20),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Cổng Quản Trị Chủ Sân',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  letterSpacing: 0.3,
+  Widget _navItem(int index) {
+    final page = _order[index];
+    final on = _tabController.index == index;
+    final count = _isLoading ? 0 : _pageCount(page);
+    final color = on ? AppColors.primaryDeep : AppColors.body;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: on ? AppColors.primarySoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          key: ValueKey('owner-nav-$page'),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () => _tabController.animateTo(index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              children: [
+                Icon(_pageIcon(page), size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(_pageLabel(page),
+                      style: TextStyle(color: color, fontSize: 13, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
                 ),
-              ),
-              Text(
-                'Chủ sân: $_currentOwnerName',
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-              ),
-            ],
+                if (count > 0)
+                  Text('$count', style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _narrowBar() {
+    return AppBar(
+      backgroundColor: AppColors.surface,
+      foregroundColor: AppColors.ink,
+      leading: IconButton(
+        key: const ValueKey('owner-back'),
+        icon: const Icon(Icons.arrow_back_rounded),
+        tooltip: 'Quay lại ứng dụng',
+        onPressed: _backToApp,
+      ),
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Cổng chủ sân', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(_currentOwnerName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
         ],
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.refresh, color: Color(0xFF94A3B8), size: 20),
-          tooltip: 'Tải lại',
+          key: const ValueKey('owner-refresh'),
+          icon: const Icon(Icons.refresh_rounded),
+          tooltip: 'Tải lại dữ liệu',
           onPressed: _loadData,
         ),
         IconButton(
-          icon: const Icon(Icons.logout, color: Color(0xFFEF4444), size: 20),
+          key: const ValueKey('owner-logout'),
+          icon: const Icon(Icons.logout_rounded, color: AppColors.danger),
           tooltip: 'Đăng xuất',
-          onPressed: () {
-            AuthService.logout();
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-              (route) => false,
-            );
-          },
+          onPressed: () => AppTopNav.confirmLogout(context),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
       ],
       bottom: TabBar(
         controller: _tabController,
         isScrollable: true,
         tabAlignment: TabAlignment.start,
-        indicatorColor: const Color(0xFF38BDF8),
+        indicatorColor: AppColors.primaryDeep,
         indicatorWeight: 3,
-        labelColor: const Color(0xFF38BDF8),
-        unselectedLabelColor: const Color(0xFF94A3B8),
-        labelStyle: const TextStyle(fontFamily: 'Be Vietnam Pro', fontWeight: FontWeight.bold, fontSize: 13.5),
-        unselectedLabelStyle: const TextStyle(fontFamily: 'Be Vietnam Pro', fontWeight: FontWeight.w500, fontSize: 13.5),
+        labelColor: AppColors.primaryDeep,
+        unselectedLabelColor: AppColors.muted,
+        labelStyle: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w800, fontSize: 13),
+        unselectedLabelStyle: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w600, fontSize: 13),
         tabs: [
-          Tab(icon: const Icon(Icons.sports_tennis, size: 18), text: 'Sân Của Tôi (${_myVenues.length})'),
-          const Tab(icon: Icon(Icons.analytics_outlined, size: 18), text: 'Doanh Thu & Thống Kê'),
-          Tab(icon: const Icon(Icons.calendar_month, size: 18), text: 'Đơn Đặt (${_myBookings.length})'),
-          Tab(icon: const Icon(Icons.people_alt_outlined, size: 18), text: 'Khách Quen (${_myCustomers.length})'),
+          for (final p in _order)
+            Tab(
+              key: ValueKey('owner-nav-$p'),
+              text: _isLoading || _pageCount(p) == 0 ? _pageLabel(p) : '${_pageLabel(p)} (${_pageCount(p)})',
+            ),
         ],
       ),
     );

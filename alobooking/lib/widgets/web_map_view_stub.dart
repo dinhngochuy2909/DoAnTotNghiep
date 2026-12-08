@@ -36,3 +36,5 @@ class VenueMapViewWidget extends StatelessWidget {
 void openMapInNewTab() {}
 
 void triggerLocateUser() {}
+
+void focusMapVenue(int venueId) {}

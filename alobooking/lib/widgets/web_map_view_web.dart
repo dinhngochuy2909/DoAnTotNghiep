@@ -59,6 +59,15 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
   final String _viewId = 'alobooking-venue-map';
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Menu hay hộp thoại đang mở đè lên: khung bản đồ phải nhường chuột, không thì nó nuốt cú bấm.
+    final covered = !(ModalRoute.isCurrentOf(context) ?? true);
+    final frame = web.document.getElementById('venue-map-frame') as web.HTMLElement?;
+    frame?.style.pointerEvents = covered ? 'none' : 'auto';
+  }
+
+  @override
   void initState() {
     super.initState();
     _registerView();
@@ -165,6 +174,9 @@ void openMapInNewTab() {
 }
 
 void triggerLocateUser() => _postToMap({'type': 'LOCATE_USER'});
+
+/// Phóng tới ghim của một sân và mở thẻ của sân đó.
+void focusMapVenue(int venueId) => _postToMap({'type': 'FOCUS_VENUE', 'venueId': venueId});
 
 /// Gửi một thông điệp sang trang bản đồ trong iframe (nếu đang hiện).
 void _postToMap(Map<String, Object?> message) {

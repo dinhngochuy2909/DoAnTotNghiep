@@ -51,7 +51,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('${_customers.length}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text('${_customers.length}', style: const TextStyle(color: AdminUi.text, fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Đã đồng bộ cơ sở dữ liệu', style: TextStyle(color: AdminUi.info, fontSize: 11)),
                     ],
@@ -78,7 +78,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('$vipCount', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text('$vipCount', style: const TextStyle(color: AdminUi.text, fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Vàng & Kim Cương', style: TextStyle(color: AdminUi.warn, fontSize: 11)),
                     ],
@@ -105,7 +105,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('$activeCount', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text('$activeCount', style: const TextStyle(color: AdminUi.text, fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       const Text('Tài khoản khả dụng', style: TextStyle(color: AdminUi.success, fontSize: 11)),
                     ],
@@ -143,7 +143,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                             Expanded(
                               child: TextField(
                                 onChanged: (val) => setState(() => _searchCustomerQuery = val),
-                                style: const TextStyle(color: Colors.white, fontSize: 13),
+                                style: const TextStyle(color: AdminUi.text, fontSize: 13),
                                 decoration: const InputDecoration(
                                   hintText: 'Tìm theo tên, số điện thoại, email...',
                                   hintStyle: TextStyle(color: AdminUi.faint, fontSize: 13),
@@ -268,7 +268,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                               children: [
                                 Text(
                                   c.name,
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14.5),
+                                  style: const TextStyle(color: AdminUi.text, fontWeight: FontWeight.bold, fontSize: 14.5),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
@@ -379,7 +379,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                               children: [
                                 Icon(Icons.edit, color: AdminUi.info, size: 16),
                                 SizedBox(width: 8),
-                                Text('Chỉnh sửa', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                Text('Chỉnh sửa', style: TextStyle(color: AdminUi.text, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -389,7 +389,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                               children: [
                                 Icon(isLocked ? Icons.lock_open : Icons.lock_outline, color: AdminUi.warn, size: 16),
                                 SizedBox(width: 8),
-                                Text(isLocked ? 'Mở khóa tài khoản' : 'Tạm khóa tài khoản', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                                Text(isLocked ? 'Mở khóa tài khoản' : 'Tạm khóa tài khoản', style: const TextStyle(color: AdminUi.text, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -439,7 +439,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                 const SizedBox(width: 8),
                 Text(
                   isEdit ? 'Chỉnh Sửa Khách Hàng' : 'Thêm Khách Hàng Mới',
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: const TextStyle(color: AdminUi.text, fontSize: 16),
                 ),
               ],
             ),
@@ -475,7 +475,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                                     value: selectedSport,
                                     isExpanded: true,
                                     dropdownColor: AdminUi.bg,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                                    style: const TextStyle(color: AdminUi.text, fontSize: 13, fontFamily: AppTheme.fontFamily),
                                     items: const [
                                       DropdownMenuItem(value: 'Pickleball', child: Text('Pickleball')),
                                       DropdownMenuItem(value: 'Cầu lông', child: Text('Cầu lông')),
@@ -510,7 +510,7 @@ extension _AdminCustomersTab on _AdminScreenState {
                                     value: selectedRank,
                                     isExpanded: true,
                                     dropdownColor: AdminUi.bg,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                                    style: const TextStyle(color: AdminUi.text, fontSize: 13, fontFamily: AppTheme.fontFamily),
                                     items: const [
                                       DropdownMenuItem(value: 'VIP Kim Cương', child: Text('VIP Kim Cương')),
                                       DropdownMenuItem(value: 'VIP Vàng', child: Text('VIP Vàng')),

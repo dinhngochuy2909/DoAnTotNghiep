@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_scroll_behavior.dart';
 import 'floating_chat_button.dart';
+import 'pointer_shield.dart';
 
 /// Danh sách thiết bị mẫu để giả lập giao diện
 enum DeviceType {
@@ -64,48 +65,51 @@ class _DeviceSimulatorWrapperState extends State<DeviceSimulatorWrapper> {
 
           // Nút nổi ChatBot AI dự báo nhu cầu đặt sân (mặc định ở góc phải, kéo thả được khắp màn hình)
           const Positioned.fill(
-            child: FloatingChatButton(defaultRight: 24, defaultBottom: 86),
+            child: FloatingChatButton(defaultRight: 24, defaultBottom: 156),
           ),
 
-          // Nút nổi ở góc dưới bên phải để bật lại chế độ Xem iPhone 18
+          // Nút nổi ở góc dưới bên phải để bật lại chế độ Xem iPhone 18; đặt cao hơn vùng thông báo (SnackBar)
+          // để không che nút "Thử lại" của thông báo
           Positioned(
-            bottom: 24,
+            bottom: 96,
             right: 24,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => setState(() => _isSimulatorActive = true),
-                borderRadius: BorderRadius.circular(30),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                    ),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: const Color(0xFF0EA5E9), width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0EA5E9).withValues(alpha: 0.35),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
+            child: PointerShield(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => setState(() => _isSimulatorActive = true),
+                  borderRadius: BorderRadius.circular(30),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
                       ),
-                    ],
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.phone_iphone, color: Color(0xFF38BDF8), size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        '📱 Xem Demo iPhone 18 Pro Max',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: const Color(0xFF0EA5E9), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_iphone, color: Color(0xFF38BDF8), size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'Xem Demo iPhone 18 Pro Max',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

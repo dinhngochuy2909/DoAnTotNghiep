@@ -210,24 +210,18 @@ extension _AdminOverviewTab on _AdminScreenState {
       KpiTile(
         label: 'Doanh thu',
         value: AdminStats.fmtMoney(s.revenue),
-        icon: Icons.payments_outlined,
-        color: AdminUi.accent,
         change: AdminStats.change(s.revenue, s.prevRevenue),
         footnote: s.hasData ? 'Chưa có kỳ trước để so sánh' : 'Chưa có đơn trong kỳ',
       ),
       KpiTile(
         label: 'Đơn đặt sân',
         value: '${s.orders}',
-        icon: Icons.event_available_outlined,
-        color: AdminUi.info,
         change: AdminStats.change(s.orders, s.prevOrders),
         footnote: '${s.pending} đơn đang chờ xác nhận',
       ),
       KpiTile(
         label: 'Tỷ lệ hủy',
         value: s.cancelRate == null ? '—' : '${(s.cancelRate! * 100).toStringAsFixed(1)}%',
-        icon: Icons.event_busy_outlined,
-        color: AdminUi.warn,
         invertGood: true,
         change: (s.cancelRate == null || s.prevCancelRate == null)
             ? null
@@ -237,8 +231,6 @@ extension _AdminOverviewTab on _AdminScreenState {
       KpiTile(
         label: 'Khách đặt sân',
         value: '${s.customers}',
-        icon: Icons.people_outline_rounded,
-        color: AdminUi.violet,
         change: AdminStats.change(s.customers, s.prevCustomers),
         footnote: s.orders == 0 ? 'Chưa có đơn trong kỳ' : 'TB ${AdminStats.fmtMoney(s.avgOrderValue)}/đơn',
       ),
@@ -442,6 +434,18 @@ extension _AdminOverviewTab on _AdminScreenState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _simulationPanel(report),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: [
+                Expanded(flex: 5, child: Text('Ngày', style: AdminUi.caption)),
+                Expanded(flex: 4, child: Text('Mức độ', style: AdminUi.caption)),
+                Expanded(flex: 3, child: Text('Dự kiến', textAlign: TextAlign.right, style: AdminUi.caption)),
+                Expanded(flex: 3, child: Text('Tỷ lệ hủy', textAlign: TextAlign.right, style: AdminUi.caption)),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AdminUi.border),
           for (var i = 0; i < days.length; i++) ...[
             if (i > 0) const Divider(height: 1, color: AdminUi.border),
             InkWell(
@@ -494,7 +498,7 @@ extension _AdminOverviewTab on _AdminScreenState {
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text('hủy ${(days[i].cancelRate * 100).round()}%',
+                    child: Text('${(days[i].cancelRate * 100).round()}%',
                         textAlign: TextAlign.right, style: const TextStyle(color: AdminUi.muted, fontSize: 13)),
                   ),
                 ],

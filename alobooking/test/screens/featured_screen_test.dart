@@ -76,7 +76,7 @@ void main() {
     expect(_inside('featured-podium-2', 'Sân 2'), isTrue);
     expect(_inside('featured-podium-3', 'Sân 3'), isTrue);
     expect(_inside('featured-row-4', 'Sân 4'), isTrue);
-    expect(_inside('featured-row-5', '5'), isTrue, reason: 'phải thấy số thứ hạng');
+    expect(_inside('featured-row-5', '#5'), isTrue, reason: 'phải thấy số thứ hạng');
     expect(find.textContaining('1 đánh giá'), findsOneWidget);
 
     await tester.tap(_k('featured-sort-price'));
@@ -93,7 +93,22 @@ void main() {
     expect(_k('featured-podium-1'), findsNothing);
   });
 
-  for (final width in [320.0, 390.0, 760.0, 1440.0]) {
+  testWidgets('máy tính: thanh điều hướng chung, hạng 1 đứng giữa và cao hơn hai hạng kia', (tester) async {
+    await _pump(tester, [for (var i = 1; i <= 4; i++) _v(i, rating: 5.0 - i * 0.1)]);
+    expect(_k('nav-featured'), findsOneWidget);
+    final first = tester.getRect(_k('featured-podium-1'));
+    final second = tester.getRect(_k('featured-podium-2'));
+    final third = tester.getRect(_k('featured-podium-3'));
+    expect(second.right, lessThan(first.left));
+    expect(first.right, lessThan(third.left));
+    expect(first.top, lessThan(second.top));
+    expect(second.top, third.top);
+    expect(first.bottom, second.bottom);
+    expect(_inside('featured-podium-1', '#1'), isTrue);
+    expect(_inside('featured-podium-1', 'Điểm đánh giá cao nhất'), isTrue);
+  });
+
+  for (final width in [320.0, 390.0, 760.0, 850.0, 1440.0]) {
     testWidgets('rộng ${width.toInt()}px không tràn bố cục, kể cả tên sân dài', (tester) async {
       await _pump(tester, [
         for (var i = 1; i <= 6; i++)

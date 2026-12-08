@@ -1,55 +1,108 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
-/// Bộ thành phần giao diện dùng chung cho khu quản trị: phẳng, nhất quán, ít hiệu ứng.
+/// Bộ thành phần giao diện dùng chung cho khu quản trị: nội dung nền sáng, thẻ trắng viền mảnh, thanh bên xanh than.
 class AdminUi {
-  // Màu nền & bề mặt
-  static const bg = Color(0xFF0A1020);
-  static const sidebar = Color(0xFF0D1427);
-  static const surface = Color(0xFF111A2E);
-  static const surfaceAlt = Color(0xFF16213A);
-  static const border = Color(0xFF223052);
+  // Nền & bề mặt của phần nội dung
+  static const bg = AppColors.bg;
+  static const surface = AppColors.surface;
+  static const surfaceAlt = AppColors.primaryMist;
+  static const border = AppColors.line;
 
-  // Chữ
-  static const text = Color(0xFFE8EDF5);
-  static const muted = Color(0xFF9AA8C0);
-  static const faint = Color(0xFF6B7A96);
+  // Chữ trên nền sáng
+  static const text = AppColors.ink;
+  static const muted = Color(0xFF475569);
+  static const faint = AppColors.muted;
 
-  // Ngữ nghĩa
-  static const accent = Color(0xFF0EA5E9);
+  // Thanh bên
+  static const sidebar = Color(0xFF0F1B2D);
+  static const sidebarBorder = Color(0xFF1E2B45);
+  static const sidebarText = Color(0xFFF1F5F9);
+  static const sidebarMuted = Color(0xFFA7B4CB);
+  static const sidebarDanger = Color(0xFFFCA5A5);
+
+  // Ngữ nghĩa (đủ đậm để làm chữ trên nền trắng)
+  static const accent = AppColors.primary;
   /// Xanh lá dành riêng cho trạng thái thành công/đã duyệt/đã xác nhận (màu chủ đạo là xanh biển).
-  static const success = Color(0xFF10B981);
-  static const info = Color(0xFF3B82F6);
-  static const warn = Color(0xFFF59E0B);
-  static const danger = Color(0xFFEF4444);
-  static const violet = Color(0xFF8B5CF6);
+  static const success = Color(0xFF15803D);
+  static const info = AppColors.primaryDark;
+  static const warn = Color(0xFFB45309);
+  static const danger = Color(0xFFDC2626);
+  static const violet = Color(0xFF7C3AED);
+
+  /// Huy hiệu số việc cần xử lý: chữ tối trên nền vàng.
+  static const badge = AppColors.cta;
 
   /// Màu cố định cho từng môn để biểu đồ luôn đồng nhất.
   static Color sportColor(String sport) {
     switch (sport) {
-      case 'Pickleball':
-        return info;
       case 'Cầu lông':
-        return success;
+        return AppColors.primaryDeep;
+      case 'Pickleball':
+        return const Color(0xFF38BDF8);
       case 'Bóng đá':
-        return const Color(0xFFF97316);
+        return AppColors.cta;
       case 'Tennis':
-        return const Color(0xFFEAB308);
+        return const Color(0xFF8B5CF6);
       case 'Bóng rổ':
-        return const Color(0xFFEC4899);
+        return const Color(0xFFF97316);
       default:
-        return faint;
+        return AppColors.faint;
     }
   }
 
   static BoxDecoration card({Color? color, Color? borderColor}) => BoxDecoration(
         color: color ?? surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: borderColor ?? border),
       );
 
-  static const TextStyle title = TextStyle(color: text, fontSize: 15, fontWeight: FontWeight.w600);
+  static const TextStyle title = TextStyle(color: text, fontSize: 15, fontWeight: FontWeight.w700);
   static const TextStyle subtitle = TextStyle(color: muted, fontSize: 12.5);
   static const TextStyle caption = TextStyle(color: faint, fontSize: 11.5);
+  static const TextStyle sidebarCaption = TextStyle(color: sidebarMuted, fontSize: 11.5);
+}
+
+/// Chip lọc: đang chọn thì tô đậm, chưa chọn thì nền trắng viền mảnh.
+class AdminChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color color;
+
+  const AdminChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.color = AppColors.primaryDeep,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? color : AdminUi.surface,
+        shape: StadiumBorder(side: BorderSide(color: selected ? color : AdminUi.border)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : AdminUi.muted,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Thẻ có tiêu đề (nền phẳng, viền mảnh).
@@ -129,8 +182,6 @@ class StatusPill extends StatelessWidget {
 class KpiTile extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
-  final Color color;
 
   /// % thay đổi so với kỳ trước; null = không có dữ liệu kỳ trước.
   final double? change;
@@ -143,8 +194,6 @@ class KpiTile extends StatelessWidget {
     super.key,
     required this.label,
     required this.value,
-    required this.icon,
-    required this.color,
     this.change,
     this.invertGood = false,
     this.footnote,
@@ -155,7 +204,7 @@ class KpiTile extends StatelessWidget {
     final c = change;
     final up = c != null && c >= 0;
     final good = c == null ? true : (invertGood ? !up : up);
-    final deltaColor = c == null || c.abs() < 0.05 ? AdminUi.faint : (good ? AdminUi.accent : AdminUi.danger);
+    final deltaColor = c == null || c.abs() < 0.05 ? AdminUi.faint : (good ? AdminUi.success : AdminUi.danger);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -163,24 +212,8 @@ class KpiTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(label, style: AdminUi.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+          Text(label, style: AdminUi.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -189,7 +222,7 @@ class KpiTile extends StatelessWidget {
               style: const TextStyle(
                 color: AdminUi.text,
                 fontSize: 26,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
@@ -199,10 +232,22 @@ class KpiTile extends StatelessWidget {
           Row(
             children: [
               if (c != null) ...[
-                Icon(up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 13, color: deltaColor),
-                const SizedBox(width: 2),
-                Text('${c.abs().toStringAsFixed(1)}%',
-                    style: TextStyle(color: deltaColor, fontSize: 12, fontWeight: FontWeight.w600)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: deltaColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 12, color: deltaColor),
+                      const SizedBox(width: 2),
+                      Text('${c.abs().toStringAsFixed(1)}%',
+                          style: TextStyle(color: deltaColor, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 6),
                 const Flexible(
                   child: Text('so với kỳ trước', style: AdminUi.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -394,13 +439,13 @@ class SegmentedTabs extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 decoration: BoxDecoration(
-                  color: selected == it.$1 ? AdminUi.surfaceAlt : Colors.transparent,
+                  color: selected == it.$1 ? AppColors.primaryDeep : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   it.$2,
                   style: TextStyle(
-                    color: selected == it.$1 ? AdminUi.text : AdminUi.muted,
+                    color: selected == it.$1 ? Colors.white : AdminUi.muted,
                     fontSize: 12.5,
                     fontWeight: selected == it.$1 ? FontWeight.w600 : FontWeight.w500,
                   ),

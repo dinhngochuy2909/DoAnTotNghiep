@@ -65,9 +65,10 @@ void main() {
 
   testWidgets('Bấm một môn ở chân trang: chip môn đó sáng lên và trang cuộn lên đầu', (tester) async {
     await _openHome(tester);
-    Color? chipColor(String label) => tester.widget<Text>(find.text(label)).style?.color;
+    Color? chipColor(String sport) =>
+        tester.widget<Text>(find.descendant(of: _k('sport-chip-$sport'), matching: find.byType(Text))).style?.color;
 
-    expect(chipColor('Tennis 🎾'), isNot(Colors.white), reason: 'ban đầu chưa chọn môn nào');
+    expect(chipColor('tennis'), isNot(Colors.white), reason: 'ban đầu chưa chọn môn nào');
     await _scrollDown(tester);
     await tester.ensureVisible(_k('footer-link-sport-tennis'));
     await tester.pump();
@@ -75,8 +76,8 @@ void main() {
     await _wait(tester);
 
     expect(_offset(tester), 0, reason: 'cuộn lên đầu để thấy các chip môn');
-    expect(chipColor('Tennis 🎾'), Colors.white, reason: 'chip Tennis được chọn (chữ trắng trên nền xanh)');
-    expect(chipColor('Cầu lông 🏸'), isNot(Colors.white));
+    expect(chipColor('tennis'), Colors.white, reason: 'chip Tennis được chọn (chữ trắng trên nền xanh)');
+    expect(chipColor('badminton'), isNot(Colors.white));
 
     // chọn môn khác ở chân trang thì chip trước đó bỏ chọn
     await _scrollDown(tester);
@@ -84,8 +85,8 @@ void main() {
     await tester.pump();
     await tester.tap(_k('footer-link-sport-basketball'));
     await _wait(tester);
-    expect(chipColor('Bóng rổ 🏀'), Colors.white);
-    expect(chipColor('Tennis 🎾'), isNot(Colors.white));
+    expect(chipColor('basketball'), Colors.white);
+    expect(chipColor('tennis'), isNot(Colors.white));
 
     // "Trang chủ" trả về "Tất cả sân"
     await _scrollDown(tester);
@@ -93,8 +94,8 @@ void main() {
     await tester.pump();
     await tester.tap(_k('footer-link-home'));
     await _wait(tester);
-    expect(chipColor('Tất cả sân'), Colors.white);
-    expect(chipColor('Bóng rổ 🏀'), isNot(Colors.white));
+    expect(chipColor('all'), Colors.white);
+    expect(chipColor('basketball'), isNot(Colors.white));
   });
 
   testWidgets('Từ chân trang trang chủ mở được trang Chính sách bảo mật', (tester) async {

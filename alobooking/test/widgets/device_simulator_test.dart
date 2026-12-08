@@ -107,9 +107,10 @@ void main() {
           await tester.tap(cell);
           await tester.pump();
           expect(find.textContaining('Tổng giờ: 1h00'), findsWidgets);
-          await tester.tap(find.text('TIẾP THEO'));
+          await tester.tap(find.text('Tiếp theo'));
           await tester.pump(const Duration(milliseconds: 500));
-          expect(find.text('XÁC NHẬN & THANH TOÁN'), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.text('Xác nhận & thanh toán'), findsOneWidget);
         });
 
         expect(errors, isEmpty);

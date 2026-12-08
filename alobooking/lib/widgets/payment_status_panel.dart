@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../services/log.dart';
+import '../theme/app_theme.dart';
 
 /// Trạng thái của lần thanh toán đang theo dõi.
 enum PaymentState { waiting, paid, cancelled, timedOut }
@@ -84,41 +85,94 @@ class _PaymentStatusPanelState extends State<PaymentStatusPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final (Color color, Widget leading, String text) = switch (_state) {
+    final (Color color, Color fill, Widget leading, String text) = switch (_state) {
       PaymentState.waiting => (
-          const Color(0xFF38BDF8),
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF38BDF8))),
+          AppColors.primaryDeep,
+          AppColors.primarySoft,
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.primaryDeep)),
           'Đang chờ tiền về… Màn hình tự báo thành công khi nhận được, không cần bấm gì.',
         ),
       PaymentState.paid => (
-          const Color(0xFF22C55E),
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E), size: 22),
+          const Color(0xFF166534),
+          AppColors.successSoft,
+          const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 22),
           'Đã nhận được thanh toán.',
         ),
       PaymentState.cancelled => (
-          const Color(0xFFF87171),
-          const Icon(Icons.cancel_outlined, color: Color(0xFFF87171), size: 20),
+          const Color(0xFFB91C1C),
+          AppColors.dangerSoft,
+          const Icon(Icons.cancel_outlined, color: Color(0xFFB91C1C), size: 20),
           'Đơn đã bị hủy. Nếu bạn đã chuyển tiền, hãy liên hệ chủ sân.',
         ),
       PaymentState.timedOut => (
-          const Color(0xFFFBBF24),
-          const Icon(Icons.schedule_rounded, color: Color(0xFFFBBF24), size: 20),
+          const Color(0xFFB45309),
+          const Color(0xFFFFFBEB),
+          const Icon(Icons.schedule_rounded, color: Color(0xFFB45309), size: 20),
           'Chưa nhận được thanh toán trong thời gian giữ chỗ nên đơn sẽ được hủy. Nếu bạn đã chuyển tiền, hãy liên hệ chủ sân.',
         ),
     };
     return Container(
       key: ValueKey('payment-${_state.name}'),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.md)),
       child: Row(
         children: [
           leading,
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color, height: 1.35))),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color, height: 1.35))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Đồng hồ đếm ngược thời gian giữ chỗ.
+class HoldCountdown extends StatefulWidget {
+  final DateTime deadline;
+
+  const HoldCountdown({super.key, required this.deadline});
+
+  @override
+  State<HoldCountdown> createState() => _HoldCountdownState();
+}
+
+class _HoldCountdownState extends State<HoldCountdown> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final millis = widget.deadline.difference(DateTime.now()).inMilliseconds;
+    final seconds = millis <= 0 ? 0 : (millis / 1000).ceil();
+    final over = seconds == 0;
+    final color = over ? const Color(0xFFB91C1C) : AppColors.primaryDeep;
+    final clock = '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: over ? AppColors.dangerSoft : AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.timer_outlined, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(
+            over ? 'Hết thời gian giữ chỗ' : 'Giữ chỗ còn $clock',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+          ),
         ],
       ),
     );
@@ -143,14 +197,14 @@ class PaymentSuccessView extends StatelessWidget {
           duration: const Duration(milliseconds: 450),
           curve: Curves.easeOutBack,
           builder: (_, v, child) => Transform.scale(scale: v, child: child),
-          child: const Icon(Icons.check_circle_rounded, size: 96, color: Color(0xFF22C55E)),
+          child: const Icon(Icons.check_circle_rounded, size: 96, color: AppColors.success),
         ),
         const SizedBox(height: 14),
-        const Text('Đặt sân thành công!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF22C55E))),
+        const Text('Đặt sân thành công!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.success)),
         const SizedBox(height: 8),
         Text('Đã nhận $amount cho đơn $code.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 4),
-        const Text('Đang chuyển đến lịch đã đặt…', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+        const Text('Đang chuyển đến lịch đã đặt…', style: TextStyle(fontSize: 12, color: AppColors.muted)),
       ],
     );
   }

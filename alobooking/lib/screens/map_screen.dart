@@ -1,7 +1,11 @@
-import '../widgets/venue_image_view.dart';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../models/venue.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
+import '../widgets/venue_image_view.dart';
 import '../widgets/web_map_view.dart';
 import 'visual_booking_screen.dart';
 
@@ -15,95 +19,86 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
+  static const _typeFilters = [
+    ('all', 'Tất cả', Icons.apps_rounded),
+    ('badminton', 'Cầu lông', Icons.sports),
+    ('pickleball', 'Pickleball', Icons.sports_tennis),
+    ('football', 'Bóng đá', Icons.sports_soccer),
+    ('tennis', 'Tennis', Icons.sports_tennis),
+    ('basketball', 'Bóng rổ', Icons.sports_basketball),
+  ];
+
+  static const _sorts = [
+    ('best', 'Phù hợp nhất'),
+    ('near', 'Gần tôi nhất'),
+    ('priceAsc', 'Giá thấp đến cao'),
+    ('rating', 'Đánh giá cao'),
+  ];
+
+  final _searchController = TextEditingController();
   Venue? _selectedVenue;
   String _selectedType = 'all';
+  String _query = '';
+  String? _district;
+  String _sort = 'best';
   bool _isFullScreenMap = false;
   double? _userLat;
   double? _userLng;
 
-  final List<Map<String, dynamic>> _typeFilters = [
-    {'key': 'all', 'label': 'Tất cả', 'emoji': '🏆', 'icon': Icons.sports},
-    {'key': 'badminton', 'label': 'Cầu lông', 'emoji': '🏸', 'icon': Icons.sports},
-    {'key': 'pickleball', 'label': 'Pickleball', 'emoji': '🏓', 'icon': Icons.sports_tennis},
-    {'key': 'football', 'label': 'Bóng đá', 'emoji': '⚽', 'icon': Icons.sports_soccer},
-    {'key': 'tennis', 'label': 'Tennis', 'emoji': '🎾', 'icon': Icons.sports_tennis},
-    {'key': 'basketball', 'label': 'Bóng rổ', 'emoji': '🏀', 'icon': Icons.sports_basketball},
-  ];
+  /// Sân gửi sang bản đồ (đã lọc theo từ khóa và quận). Chỉ tính lại khi bộ lọc đổi: bản đồ vẽ lại ghim mỗi
+  /// khi nhận một danh sách khác, kéo theo đóng thẻ sân đang mở.
+  late List<Venue> _mapVenues = widget.venues;
 
-  double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
+  @override
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.venues, widget.venues)) _refreshMapVenues();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _refreshMapVenues() {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty && _district == null) {
+      _mapVenues = widget.venues;
+      return;
+    }
+    _mapVenues = widget.venues.where((v) {
+      if (_district != null && v.district != _district) return false;
+      return q.isEmpty ||
+          v.name.toLowerCase().contains(q) ||
+          v.address.toLowerCase().contains(q) ||
+          v.district.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  double _distanceKm(Venue v) {
     const p = 0.017453292519943295;
     final a = 0.5 -
-        math.cos((lat2 - lat1) * p) / 2 +
-        math.cos(lat1 * p) * math.cos(lat2 * p) * (1 - math.cos((lon2 - lon1) * p)) / 2;
+        math.cos((v.lat - _userLat!) * p) / 2 +
+        math.cos(_userLat! * p) * math.cos(v.lat * p) * (1 - math.cos((v.lng - _userLng!) * p)) / 2;
     return 12742 * math.asin(math.sqrt(a));
   }
 
-  String _formatDistance(double km) {
-    if (km < 1.0) {
-      return '${(km * 1000).round()} m';
-    } else {
-      return '${km.toStringAsFixed(1)} km';
-    }
-  }
+  String _formatDistance(double km) => km < 1.0 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
 
-  List<Venue> get _filteredVenues {
-    var list = _selectedType == 'all'
-        ? List<Venue>.from(widget.venues)
-        : widget.venues.where((v) => v.type == _selectedType).toList();
-
-    if (_userLat != null && _userLng != null) {
-      list.sort((a, b) {
-        final distA = _calculateDistanceKm(_userLat!, _userLng!, a.lat, a.lng);
-        final distB = _calculateDistanceKm(_userLat!, _userLng!, b.lat, b.lng);
-        return distA.compareTo(distB);
-      });
+  /// Danh sách bên cạnh bản đồ: lọc theo môn rồi sắp theo lựa chọn.
+  List<Venue> get _listVenues {
+    final list = _selectedType == 'all' ? [..._mapVenues] : _mapVenues.where((v) => v.type == _selectedType).toList();
+    switch (_sort) {
+      case 'near':
+        if (_userLat != null) list.sort((a, b) => _distanceKm(a).compareTo(_distanceKm(b)));
+      case 'priceAsc':
+        int low(Venue v) => Venue.parsePriceRange(v.price)?.$1 ?? 1 << 30;
+        list.sort((a, b) => low(a).compareTo(low(b)));
+      case 'rating':
+        list.sort((a, b) => b.rating.compareTo(a.rating));
     }
     return list;
-  }
-
-  Color _typeColor(String type) {
-    switch (type) {
-      case 'football':
-        return const Color(0xFF15803D);
-      case 'tennis':
-        return const Color(0xFF0284C7);
-      case 'pickleball':
-        return const Color(0xFF7C3AED);
-      case 'basketball':
-        return const Color(0xFFEA580C);
-      default:
-        return const Color(0xFF047857);
-    }
-  }
-
-  String _typeLabel(String type) {
-    switch (type) {
-      case 'football':
-        return '⚽ Bóng đá';
-      case 'tennis':
-        return '🎾 Tennis';
-      case 'pickleball':
-        return '🏓 Pickleball';
-      case 'basketball':
-        return '🏀 Bóng rổ';
-      default:
-        return '🏸 Cầu lông';
-    }
-  }
-
-  String _typeEmoji(String type) {
-    switch (type) {
-      case 'football':
-        return '⚽';
-      case 'tennis':
-        return '🎾';
-      case 'pickleball':
-        return '🏓';
-      case 'basketball':
-        return '🏀';
-      default:
-        return '🏸';
-    }
   }
 
   void _onVenueSelected(int venueId) {
@@ -113,22 +108,15 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  void _onBookVenue(int venueId) {
-    final v = widget.venues.where((item) => item.id == venueId).firstOrNull;
-    if (v != null) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: v)),
-      );
-    }
+  void _book(Venue v) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: v)));
   }
 
   void _locateUserNow() {
     triggerLocateUser();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('🎯 Đang kích hoạt định vị GPS... Vui lòng cho phép quyền vị trí trên trình duyệt!'),
-        backgroundColor: Color(0xFF0369A1),
+        content: Text('Đang định vị GPS, hãy cho phép quyền vị trí trên trình duyệt.'),
         duration: Duration(seconds: 2),
       ),
     );
@@ -136,54 +124,47 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0369A1),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final wide = AppNav.isWide(context);
+    if (wide) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        appBar: AppTopNav(current: AppSection.map, venues: AppNav.fallback(widget.venues)),
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Bản đồ sân thể thao',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                letterSpacing: -0.2,
+            Container(
+              width: 440,
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(right: BorderSide(color: AppColors.line)),
+              ),
+              child: Column(
+                children: [
+                  _buildControls(wide: true),
+                  Expanded(child: _buildVenueList()),
+                ],
               ),
             ),
-            Text(
-              _userLat != null
-                  ? '📍 Đã định vị vị trí của bạn'
-                  : 'OpenStreetMap • ${widget.venues.length} điểm sân sẵn sàng',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.85),
-                fontWeight: FontWeight.w400,
-              ),
-            ),
+            Expanded(child: _buildMapSection()),
           ],
         ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.ink,
+        shape: const Border(bottom: BorderSide(color: AppColors.line)),
+        title: const Text('Bản đồ sân', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.ink)),
         actions: [
-          // GPS Location Action Button
           IconButton(
             tooltip: 'Định vị vị trí của tôi (GPS)',
-            icon: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: _userLat != null ? const Color(0xFF22C55E) : Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.my_location_rounded, size: 18, color: Colors.white),
-            ),
+            icon: Icon(Icons.my_location_rounded, color: _userLat != null ? AppColors.primary : null),
             onPressed: _locateUserNow,
           ),
-          IconButton(
-            tooltip: 'Mở bản đồ tab riêng',
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: openMapInNewTab,
-          ),
+          const IconButton(tooltip: 'Mở bản đồ tab riêng', icon: Icon(Icons.open_in_new_rounded), onPressed: openMapInNewTab),
           IconButton(
             tooltip: _isFullScreenMap ? 'Thu nhỏ bản đồ' : 'Bản đồ toàn màn hình',
             icon: Icon(_isFullScreenMap ? Icons.view_agenda_outlined : Icons.fullscreen),
@@ -191,102 +172,165 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Filter Chips
-          _buildTypeFilter(),
-
-          // Main View (Full Map or Split Map + List)
-          Expanded(
-            child: _isFullScreenMap
-                ? _buildMapSection()
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth >= 900;
-                      if (isWide) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(flex: 3, child: _buildMapSection()),
-                            Expanded(flex: 2, child: _buildVenueList()),
-                          ],
-                        );
-                      } else {
-                        return Column(
-                          children: [
-                            SizedBox(
-                              width: double.infinity,
-                              height: 380,
-                              child: _buildMapSection(),
-                            ),
-                            Expanded(child: _buildVenueList()),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-          ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            ColoredBox(color: AppColors.surface, child: _buildControls(wide: false)),
+            if (_isFullScreenMap)
+              Expanded(child: _buildMapSection())
+            else ...[
+              SizedBox(
+                height: (constraints.maxHeight * 0.38).clamp(140.0, 380.0),
+                child: _buildMapSection(),
+              ),
+              Expanded(child: _buildVenueList()),
+            ],
+          ],
+        ),
       ),
-      // Floating Action Button for GPS
-      floatingActionButton: _isFullScreenMap
-          ? FloatingActionButton.extended(
-              onPressed: _locateUserNow,
-              backgroundColor: const Color(0xFF0369A1),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.my_location_rounded),
-              label: const Text('Vị trí của tôi', style: TextStyle(fontWeight: FontWeight.w700)),
-            )
-          : null,
     );
   }
 
-  Widget _buildTypeFilter() {
-    return Container(
-      color: Colors.white,
-      height: 52,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        itemCount: _typeFilters.length,
-        itemBuilder: (ctx, i) {
-          final f = _typeFilters[i];
-          final selected = _selectedType == f['key'];
-          return GestureDetector(
-            onTap: () => setState(() => _selectedType = f['key'] as String),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected ? const Color(0xFF0284C7) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: selected ? const Color(0xFF0369A1) : const Color(0xFFE2E8F0),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    f['emoji'] as String,
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    f['label'] as String,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : const Color(0xFF334155),
-                    ),
-                  ),
-                ],
+  /// Ô tìm kiếm, chip môn thể thao, lọc quận và sắp xếp.
+  Widget _buildControls({required bool wide}) {
+    final districts = {
+      for (final v in widget.venues)
+        if (v.district.trim().isNotEmpty) v.district
+    }.toList()
+      ..sort();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('map-search'),
+            controller: _searchController,
+            onChanged: (v) => setState(() {
+              _query = v;
+              _refreshMapVenues();
+            }),
+            style: const TextStyle(fontSize: 13.5, color: AppColors.ink),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.bg,
+              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
+              hintText: 'Tìm theo tên sân, quận/huyện, địa chỉ...',
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderSide: const BorderSide(color: AppColors.line),
               ),
             ),
-          );
-        },
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _typeFilters.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (_, i) {
+                final (key, label, icon) = _typeFilters[i];
+                final selected = _selectedType == key;
+                return Material(
+                  color: selected ? AppColors.primaryDeep : AppColors.surface,
+                  shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.primaryDeep : AppColors.line)),
+                  child: InkWell(
+                    key: ValueKey('map-type-$key'),
+                    customBorder: const StadiumBorder(),
+                    onTap: () => setState(() => _selectedType = key),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 15, color: selected ? Colors.white : AppColors.primaryDark),
+                          const SizedBox(width: 5),
+                          Text(label,
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected ? Colors.white : AppColors.body)),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Flexible(
+                child: PopupMenuButton<String>(
+                  key: const ValueKey('map-district'),
+                  tooltip: 'Lọc theo quận',
+                  position: PopupMenuPosition.under,
+                  onSelected: (d) => setState(() {
+                    _district = d.isEmpty ? null : d;
+                    _refreshMapVenues();
+                  }),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: '', child: Text('Tất cả khu vực')),
+                    for (final d in districts) PopupMenuItem(value: d, child: Text(d)),
+                  ],
+                  child: _pill(Icons.tune_rounded, _district ?? 'Bộ lọc', active: _district != null),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: PopupMenuButton<String>(
+                    key: const ValueKey('map-sort'),
+                    tooltip: 'Sắp xếp',
+                    position: PopupMenuPosition.under,
+                    onSelected: (s) {
+                      if (s == 'near' && _userLat == null) _locateUserNow();
+                      setState(() => _sort = s);
+                    },
+                    itemBuilder: (_) => [for (final (k, label) in _sorts) PopupMenuItem(value: k, child: Text(label))],
+                    child: _pill(Icons.swap_vert_rounded, _sorts.firstWhere((s) => s.$1 == _sort).$2),
+                  ),
+                ),
+              ),
+              if (wide)
+                const IconButton(
+                  tooltip: 'Mở bản đồ tab riêng',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
+                  onPressed: openMapInNewTab,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(IconData icon, String label, {bool active = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: active ? AppColors.primarySoft : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: active ? AppColors.primary : AppColors.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppColors.primaryDark),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink)),
+          ),
+        ],
       ),
     );
   }
@@ -295,24 +339,25 @@ class _MapScreenState extends State<MapScreen> {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: const Color(0xFFE2E8F0),
+      color: AppColors.line,
       child: VenueMapViewWidget(
-        venues: widget.venues,
+        venues: _mapVenues,
         selectedType: _selectedType,
         onVenueSelected: _onVenueSelected,
-        onBookVenue: _onBookVenue,
+        onBookVenue: (id) {
+          final v = widget.venues.where((item) => item.id == id).firstOrNull;
+          if (v != null) _book(v);
+        },
         onUserLocated: (lat, lng) {
           setState(() {
             _userLat = lat;
             _userLng = lng;
+            _sort = 'near';
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '📍 Đã xác định vị trí của bạn: ${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)} • Đang hiển thị các sân từ gần đến xa nhất!',
-              ),
-              backgroundColor: const Color(0xFF0284C7),
-              duration: const Duration(seconds: 3),
+            const SnackBar(
+              content: Text('Đã xác định vị trí của bạn. Danh sách xếp từ sân gần nhất.'),
+              duration: Duration(seconds: 3),
             ),
           );
         },
@@ -324,298 +369,134 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Widget _buildVenueList() {
+    final venues = _listVenues;
     return Column(
       children: [
-        // GPS Active Banner if user is located
         if (_userLat != null)
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0369A1), Color(0xFF0284C7)],
-              ),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.my_location_rounded, size: 16, color: Colors.white),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Đã định vị vị trí của bạn',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        'Tọa độ: ${_userLat!.toStringAsFixed(4)}, ${_userLng!.toStringAsFixed(4)} • Sắp xếp gần nhất',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
+                const Icon(Icons.my_location_rounded, size: 16, color: AppColors.primaryDeep),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Đã định vị vị trí của bạn',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primaryDeep)),
                 ),
                 TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _userLat = null;
-                      _userLng = null;
-                    });
-                  },
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Bỏ lọc',
-                    style: TextStyle(fontSize: 11, decoration: TextDecoration.underline),
-                  ),
+                  onPressed: () => setState(() {
+                    _userLat = null;
+                    _userLng = null;
+                    if (_sort == 'near') _sort = 'best';
+                  }),
+                  child: const Text('Bỏ định vị', style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
           ),
-
         Expanded(
-          child: _filteredVenues.isEmpty
+          child: venues.isEmpty
               ? Center(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.search_off_rounded, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Không tìm thấy sân phù hợp',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
-                      ),
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.search_off_rounded, size: 40, color: AppColors.faint),
+                      SizedBox(height: 10),
+                      Text('Không tìm thấy sân phù hợp',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.muted)),
                     ],
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _filteredVenues.length,
-                  itemBuilder: (ctx, i) => _buildMapVenueCard(_filteredVenues[i]),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  itemCount: venues.length,
+                  itemBuilder: (_, i) => _buildRow(venues[i]),
                 ),
         ),
       ],
     );
   }
 
-  Widget _buildMapVenueCard(Venue v) {
-    final isSelected = _selectedVenue?.id == v.id;
-    final color = _typeColor(v.type);
+  Widget _buildRow(Venue v) {
+    final selected = _selectedVenue?.id == v.id;
+    final where = _userLat != null ? _formatDistance(_distanceKm(v)) : v.district;
 
-    String? distanceStr;
-    if (_userLat != null && _userLng != null) {
-      final km = _calculateDistanceKm(_userLat!, _userLng!, v.lat, v.lng);
-      distanceStr = _formatDistance(km);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
-          width: isSelected ? 2 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isSelected ? const Color(0xFF0284C7).withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        color: selected ? AppColors.primaryMist : AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: selected ? AppColors.primary : AppColors.line, width: selected ? 1.5 : 1),
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          key: ValueKey('map-row-${v.id}'),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: () {
             setState(() => _selectedVenue = v);
+            focusMapVenue(v.id);
           },
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                // Thumbnail
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(
-                    children: [
-                      VenueImageView(
-                        imageUrl: v.displayImage,
-                        width: 80,
-                        height: 80,
-                        fit: BoxFit.cover,
-                      ),
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.2),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            _typeLabel(v.type),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: VenueImageView(imageUrl: v.displayImage, width: 72, height: 72),
                 ),
                 const SizedBox(width: 12),
-
-                // Info
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        v.name,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      if (distanceStr != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE0F2FE),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.near_me_rounded, size: 10, color: Color(0xFF0369A1)),
-                              const SizedBox(width: 3),
-                              Text(
-                                'Cách bạn $distanceStr',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0369A1),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       Row(
                         children: [
-                          Text(
-                            _typeEmoji(v.type),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          const SizedBox(width: 4),
                           Expanded(
-                            child: Text(
-                              v.address.isNotEmpty ? v.address : v.district,
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: Text(v.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink)),
                           ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.star_rounded, size: 14, color: AppColors.cta),
+                          const SizedBox(width: 2),
+                          Text(v.ratingLabel,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink)),
                         ],
                       ),
+                      Text('${v.hours} · $where',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
-                          const SizedBox(width: 2),
-                          Text(
-                            v.ratingLabel,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
-                            ),
+                          Expanded(
+                            child: Text(v.price,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primaryDeep)),
                           ),
-                          const SizedBox(width: 10),
-                          const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF0284C7)),
-                          const SizedBox(width: 3),
-                          Text(
-                            v.hours,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            v.price,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0284C7),
-                            ),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: v)),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0284C7),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              minimumSize: Size.zero,
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: () => _book(v),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.cta,
+                              foregroundColor: AppColors.ink,
+                              minimumSize: const Size(0, 30),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              textStyle: const TextStyle(
+                                  fontFamily: AppTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
-                            child: const Text(
-                              'Đặt sân',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                            ),
+                            child: const Text('Đặt sân'),
                           ),
                         ],
                       ),

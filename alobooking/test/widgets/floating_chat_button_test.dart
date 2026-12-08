@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:alobooking/screens/chatbot_screen.dart';
 import 'package:alobooking/widgets/floating_chat_button.dart';
 
 Future<void> _pump(WidgetTester tester, {Widget? under}) async {
@@ -94,5 +97,43 @@ void main() {
     );
     await tester.tap(find.text('Nút bên dưới'));
     expect(taps, 1);
+  });
+
+  testWidgets('Ẩn khi màn trợ lý ở trên cùng, hiện lại khi có màn khác đè lên hoặc đã đóng trợ lý', (tester) async {
+    await useScreen(tester, const Size(400, 800));
+    final nav = GlobalKey<NavigatorState>();
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    void push(Widget screen) => nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => screen));
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: nav,
+        builder: (context, child) => Stack(children: [child!, const Positioned.fill(child: FloatingChatButton())]),
+        home: const Scaffold(),
+      ));
+      await settle();
+      expect(fab, findsOneWidget);
+
+      push(const ChatbotScreen());
+      await settle();
+      expect(fab, findsNothing);
+
+      push(const Scaffold(body: Text('Màn đặt sân')));
+      await settle();
+      expect(fab, findsOneWidget);
+
+      nav.currentState!.pop();
+      await settle();
+      expect(fab, findsNothing);
+
+      nav.currentState!.pop();
+      await settle();
+      expect(fab, findsOneWidget);
+    }, () => MockClient((_) async => http.Response('{}', 404)));
   });
 }

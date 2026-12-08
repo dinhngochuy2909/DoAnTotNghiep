@@ -125,7 +125,8 @@ void main() {
 
   testWidgets('Hiện vòng tải trước, rồi dòng tin gồm tin ghim, tin admin, sân mới và đánh giá theo thứ tự thời gian', (tester) async {
     final done = Completer<NewsBundle>();
-    await _open(tester, loader: () => done.future);
+    // bố cục một cột (dưới 850px) mới chia tin theo ngày
+    await _open(tester, loader: () => done.future, size: const Size(700, 5200));
     expect(_k('news-loading'), findsOneWidget);
 
     done.complete(_bundle());
@@ -903,9 +904,33 @@ void main() {
     if (realFont) expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Màn rộng: cột tin giữ bề rộng đọc được (≤ 760)', (tester) async {
-    await _open(tester, size: const Size(1600, 5200));
+  testWidgets('Máy tính bảng: cột tin giữ bề rộng đọc được (≤ 760)', (tester) async {
+    await _open(tester, size: const Size(834, 5200));
     expect(tester.getSize(_k('news-card-post-km')).width, lessThanOrEqualTo(760));
+    if (realFont) expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Màn rộng: tin đầu lớn bên trái, các tin sau xếp lưới bên phải, khung không quá 1200', (tester) async {
+    await _open(tester, size: const Size(1600, 5200));
+    await tester.pump(const Duration(seconds: 1)); // chờ hiệu ứng hiện dần xong rồi mới đo vị trí
+    expect(_cardIds(tester), ['post-ghim', 'review-r1', 'post-km', 'venue-1', 'post-hq']);
+    expect(find.byKey(const ValueKey('nav-explore')), findsOneWidget, reason: 'thanh điều hướng chung thay cho thanh tiêu đề');
+    final first = tester.getRect(_k('news-card-post-ghim'));
+    final second = tester.getRect(_k('news-card-review-r1'));
+    final third = tester.getRect(_k('news-card-post-km'));
+    expect(first.left, greaterThanOrEqualTo(200), reason: 'nội dung nằm giữa, rộng tối đa 1200');
+    expect(second.left, greaterThan(first.right), reason: 'tin thứ hai nằm bên phải tin đầu');
+    expect(second.top, first.top);
+    expect(third.top, second.top);
+    expect(third.left, greaterThan(second.right));
+    expect(third.right, lessThanOrEqualTo(1400));
+    expect(first.width, greaterThan(second.width * 1.8));
+    if (realFont) expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Màn hình máy tính nhỏ nhất (850px): lưới không tràn bố cục', (tester) async {
+    await _open(tester, size: const Size(850, 5200));
+    expect(_cardIds(tester), isNotEmpty);
     if (realFont) expect(tester.takeException(), isNull);
   });
 
@@ -978,7 +1003,7 @@ void main() {
           _v(8, 'Chờ duyệt', district: 'Đống Đa', status: 'pending'),
         ];
 
-    testWidgets('Mỗi khu vực một thẻ có ảnh minh họa, số địa điểm thật và môn nhiều nhất; không đếm sân minh họa hay chưa duyệt', (tester) async {
+    testWidgets('Mỗi khu vực một ô ghi số địa điểm thật và môn nhiều nhất; không đếm sân minh họa hay chưa duyệt', (tester) async {
       await _open(tester, venues: areaVenues());
       expect(_k('news-districts'), findsOneWidget);
       expect(find.text('Khám phá theo khu vực'), findsOneWidget);
@@ -988,10 +1013,19 @@ void main() {
       expect(find.descendant(of: _k('news-district-Ba Đình'), matching: find.text('1 địa điểm')), findsOneWidget);
       expect(find.descendant(of: _k('news-district-Ba Đình'), matching: find.text('Nhiều nhất: Pickleball')), findsOneWidget);
       for (final d in ['Cầu Giấy', 'Đống Đa', 'Ba Đình']) {
-        expect(find.descendant(of: _k('news-district-$d'), matching: find.text('Ảnh minh họa')), findsOneWidget, reason: '$d dùng ảnh kho nên phải có nhãn');
+        expect(find.descendant(of: _k('news-district-$d'), matching: find.text('Ảnh minh họa')), findsNothing, reason: 'màn rộng là ô chữ, không có ảnh để dán nhãn');
       }
       final xs = [for (final d in ['Cầu Giấy', 'Đống Đa', 'Ba Đình']) tester.getTopLeft(_k('news-district-$d')).dx];
       expect(xs[0] < xs[1] && xs[1] < xs[2], isTrue, reason: 'khu vực nhiều sân đứng trước');
+      if (realFont) expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Màn hẹp: ô khu vực có ảnh kho nên ghi "Ảnh minh họa"', (tester) async {
+      await _open(tester, venues: areaVenues(), size: const Size(700, 5200));
+      for (final d in ['Cầu Giấy', 'Đống Đa', 'Ba Đình']) {
+        expect(find.descendant(of: _k('news-district-$d'), matching: find.text('Ảnh minh họa')), findsOneWidget, reason: '$d dùng ảnh kho nên phải có nhãn');
+        expect(find.descendant(of: _k('news-district-$d'), matching: find.textContaining('địa điểm')), findsOneWidget);
+      }
       if (realFont) expect(tester.takeException(), isNull);
     });
 

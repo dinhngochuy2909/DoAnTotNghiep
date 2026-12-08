@@ -1,7 +1,10 @@
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/contact.dart';
 import '../models/venue.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_top_nav.dart';
+import '../widgets/floating_chat_button.dart';
 import '../widgets/venue_image_view.dart';
 import '../services/ai/chatbot_config.dart';
 import '../services/ai/gemini_service.dart';
@@ -45,21 +48,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
   Map<String, dynamic> _cachedContext = {};
   bool _contextLoaded = false;
 
-  static const Color _primaryGreen = Color(0xFF075985);
-  static const Color _lightGreen = Color(0xFF0284C7);
-  static const Color _userBubbleColor = Color(0xFF1A5276);
-  static const Color _aiBubbleColor = Color(0xFF0369A1);
-
-  final List<Map<String, String>> _quickReplies = [
-    {'emoji': '❓', 'text': 'Chính sách hủy sân & dời lịch'},
-    {'emoji': '📞', 'text': 'Đặt lịch cố định tháng giảm bao nhiêu?'},
-    {'emoji': '🏓', 'text': 'Sân Pickleball nào có máy bắn bóng?'},
-    {'emoji': '🏸', 'text': 'Sân Cầu Lông Đống Đa giá rẻ nhất'},
-    {'emoji': '⚽', 'text': 'Sân Bóng Đá có đèn đêm Hà Đông'},
-    {'emoji': '🎾', 'text': 'Sân Tennis mở cửa muộn Ba Đình'},
-    {'emoji': '🌧️', 'text': 'Trời mưa thì nên chọn sân nào?'},
-    {'emoji': '📅', 'text': 'Sân Pickleball nào còn trống tối nay?'},
-    {'emoji': '💳', 'text': 'Thanh toán như thế nào?'},
+  static const List<String> _suggestions = [
+    'Sân Pickleball nào còn trống tối nay?',
+    'Sân Cầu Lông Đống Đa giá rẻ nhất',
+    'Trời mưa thì nên chọn sân nào?',
+    'Thanh toán như thế nào?',
+    'Chính sách hủy sân & dời lịch',
+    'Đặt lịch cố định tháng giảm bao nhiêu?',
+    'Sân Pickleball nào có máy bắn bóng?',
+    'Sân Bóng Đá có đèn đêm Hà Đông',
+    'Sân Tennis mở cửa muộn Ba Đình',
   ];
 
   @override
@@ -68,9 +66,25 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
     _initChat();
   }
 
+  bool _hidingFab = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Chỉ ẩn nút trợ lý nổi khi màn này ở trên cùng: mở "Đặt sân" hay "Chi tiết" từ đây thì nút hiện lại.
+    _hideFab(ModalRoute.isCurrentOf(context) ?? true);
+  }
+
+  /// Đổi bộ đếm sau khung hình để không setState giữa lúc đang dựng.
+  void _hideFab(bool hide) {
+    if (hide == _hidingFab) return;
+    _hidingFab = hide;
+    WidgetsBinding.instance.addPostFrameCallback((_) => FloatingChatButton.openScreens.value += hide ? 1 : -1);
+  }
+
   Future<void> _initChat() async {
     // Hiển thị tin chào ngay lập tức
-    _addAIMessage('⏳ Đang tải dữ liệu hệ thống và thời tiết Hà Nội...');
+    _addAIMessage('Đang tải dữ liệu hệ thống và thời tiết Hà Nội...');
 
     // Load context
     await _loadContext();
@@ -239,24 +253,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> with TickerProviderStateM
 
     final todayBookings = _cachedContext['thong_ke_dat_san']?['tong_don_hom_nay'] ?? 0;
     final weather = _cachedContext['thoi_tiet_ha_noi'] ?? {};
-    final weatherEmoji = weather['emoji'] ?? '🌤️';
     final temp = weather['nhiet_do'] ?? 'N/A';
     final weatherDesc = weather['trang_thai'] ?? 'không xác định';
 
     final greeting = _buildGreeting(now.hour);
 
     final venueCount = RagService.venueCount;
-    final welcomeMsg = '''$greeting 👋 Mình là **trợ lý đặt sân AloBooking**.
+    final welcomeMsg = '''$greeting! Mình là **trợ lý đặt sân AloBooking**.
 
-📍 **Hôm nay:** $weekday, ${now.day}/${now.month}/${now.year}
-$weatherEmoji **Thời tiết HN:** $temp | $weatherDesc
-📋 **Đặt sân hôm nay:** **$todayBookings đơn**${isWeekend ? '\n🎉 Cuối tuần, sân thường kín nhanh — nên đặt sớm!' : ''}
+**Hôm nay:** $weekday, ${now.day}/${now.month}/${now.year}
+**Thời tiết Hà Nội:** $temp | $weatherDesc
+**Đặt sân hôm nay:** **$todayBookings đơn**${isWeekend ? '\nCuối tuần, sân thường kín nhanh, nên đặt sớm.' : ''}
 
 Mình đọc trực tiếp dữ liệu hệ thống${venueCount > 0 ? ' (**$venueCount sân** đang hoạt động)' : ''} để trả lời về:
-• 🔎 Tìm sân theo môn, quận, giá, giờ mở cửa, tiện ích
-• 📅 Lịch đã đặt của từng sân
-• 💳 Thanh toán, khuyến mãi
-• 📋 Hủy/dời lịch, đặt cố định theo tháng
+• Tìm sân theo môn, quận, giá, giờ mở cửa, tiện ích
+• Lịch đã đặt của từng sân
+• Thanh toán, khuyến mãi
+• Hủy/dời lịch, đặt cố định theo tháng
 
 Bạn cần tìm sân nào?''';
 
@@ -353,393 +366,317 @@ Bạn cần tìm sân nào?''';
 
   @override
   void dispose() {
+    _hideFab(false);
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
+  /// Xóa hội thoại và đọc lại dữ liệu hệ thống.
+  Future<void> _newChat() async {
+    setState(() {
+      _messages.clear();
+      _contextLoaded = false;
+      _cachedContext = {};
+      _isLoading = false;
+    });
+    await _initChat();
+  }
+
+  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
   @override
   Widget build(BuildContext context) {
+    final wide = AppNav.isWide(context);
+    final chat = Column(
+      children: [
+        if (!wide) _buildSuggestionChips(),
+        Expanded(child: _buildMessageList()),
+        _buildInputBar(),
+      ],
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
-      appBar: AppBar(
-        backgroundColor: _primaryGreen,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.white, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.5),
-              ),
-              child: const Center(
-                child: Icon(Icons.smart_toy_rounded, color: Colors.white, size: 20),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Trợ Lý Đặt Sân 🤖',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'AloBooking · Hà Nội',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'Làm mới dữ liệu',
-            onPressed: () async {
-              setState(() {
-                _messages.clear();
-                _contextLoaded = false;
-                _cachedContext = {};
-                _isLoading = false;
-              });
-              await _initChat();
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // ─── QUICK REPLY CHIPS ───
-          _buildQuickReplies(),
-
-          // ─── CHAT MESSAGES ───
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              itemCount: _messages.length + (_isLoading ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == _messages.length && _isLoading) {
-                  return _buildTypingIndicator();
-                }
-                return _buildMessageBubble(_messages[index]);
-              },
-            ),
-          ),
-
-          // ─── INPUT BAR ───
-          _buildInputBar(),
-        ],
-      ),
+      backgroundColor: AppColors.bg,
+      appBar: wide ? const AppTopNav() : _buildPhoneAppBar(),
+      body: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [_buildSidebar(), Expanded(child: chat)],
+            )
+          : chat,
     );
   }
 
-  Widget _buildQuickReplies() {
+  PreferredSizeWidget _buildPhoneAppBar() {
+    return AppBar(
+      backgroundColor: AppColors.surface,
+      foregroundColor: AppColors.ink,
+      shape: const Border(bottom: BorderSide(color: AppColors.line)),
+      leading: IconButton(
+        key: const ValueKey('chat-back'),
+        tooltip: 'Quay lại',
+        icon: const Icon(Icons.arrow_back_rounded),
+        onPressed: () => Navigator.maybePop(context),
+      ),
+      titleSpacing: 0,
+      title: const Text(
+        'Trợ lý đặt sân AI',
+        style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w800),
+      ),
+      actions: [
+        IconButton(
+          key: const ValueKey('chat-new'),
+          tooltip: 'Cuộc trò chuyện mới',
+          style: IconButton.styleFrom(backgroundColor: AppColors.primarySoft, foregroundColor: AppColors.primaryDeep),
+          icon: const Icon(Icons.add_rounded),
+          onPressed: _newChat,
+        ),
+        const SizedBox(width: 10),
+      ],
+    );
+  }
+
+  /// Thanh bên trên máy tính: quay lại, cuộc trò chuyện mới và câu hỏi gợi ý.
+  Widget _buildSidebar() {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: _quickReplies.map((qr) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onTap: () => _sendMessage('${qr['emoji']} ${qr['text']}'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: _primaryGreen.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: _primaryGreen.withValues(alpha: 0.35), width: 1),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(qr['emoji']!, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 5),
-                      Text(
-                        qr['text']!,
-                        style: TextStyle(
-                          color: _primaryGreen,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+      width: 288,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(right: BorderSide(color: AppColors.line)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('chat-back'),
+              onPressed: () => Navigator.maybePop(context),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: const Text('Quay lại'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text('Trợ lý đặt sân', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const ValueKey('chat-new'),
+            onPressed: _newChat,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Cuộc trò chuyện mới'),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primaryDeep, minimumSize: const Size(0, 44)),
+          ),
+          const SizedBox(height: 20),
+          const Text('Câu hỏi gợi ý', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.muted)),
+          const SizedBox(height: 8),
+          for (var i = 0; i < _suggestions.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: AppColors.bg,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InkWell(
+                  key: ValueKey('chat-suggest-$i'),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onTap: () => _sendMessage(_suggestions[i]),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Text(_suggestions[i], style: const TextStyle(fontSize: 13, color: AppColors.body)),
                   ),
                 ),
               ),
-            );
-          }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Câu hỏi gợi ý trên điện thoại: một hàng cuộn ngang.
+  Widget _buildSuggestionChips() {
+    return Container(
+      color: AppColors.surface,
+      height: 52,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        itemCount: _suggestions.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) => OutlinedButton(
+          key: ValueKey('chat-suggest-$i'),
+          onPressed: () => _sendMessage(_suggestions[i]),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.body,
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          child: Text(_suggestions[i], style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
         ),
       ),
     );
   }
 
-  Widget _buildMessageBubble(ChatMessage message) {
+  Widget _buildMessageList() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = AppNav.sidePadding(constraints.maxWidth, maxWidth: 900, min: 12);
+        final width = constraints.maxWidth - side * 2;
+        return ListView.builder(
+          controller: _scrollController,
+          padding: EdgeInsets.fromLTRB(side, 14, side, 8),
+          itemCount: _messages.length + (_isLoading ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == _messages.length) return _buildTypingIndicator();
+            return _buildMessageBubble(_messages[index], width);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _botAvatar() => Container(
+        width: 30,
+        height: 30,
+        margin: const EdgeInsets.only(right: 8, top: 2),
+        decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+        child: const Icon(Icons.smart_toy_outlined, color: AppColors.primaryDeep, size: 17),
+      );
+
+  /// [width]: bề rộng vùng hội thoại.
+  Widget _buildMessageBubble(ChatMessage message, double width) {
     final isUser = message.isUser;
-    final timeStr = '${message.time.hour.toString().padLeft(2, '0')}:${message.time.minute.toString().padLeft(2, '0')}';
+    final time = '${message.time.hour.toString().padLeft(2, '0')}:${message.time.minute.toString().padLeft(2, '0')}';
+    final room = isUser ? width : width - 38;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!isUser) ...[
-            Container(
-              width: 32,
-              height: 32,
-              margin: const EdgeInsets.only(right: 6, bottom: 2),
-              decoration: const BoxDecoration(
-                color: _aiBubbleColor,
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Icon(Icons.smart_toy_rounded, color: Colors.white, size: 18),
-              ),
-            ),
-          ],
+          if (!isUser) _botAvatar(),
           Flexible(
             child: Column(
               crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 Container(
-                  constraints: BoxConstraints(
-                    maxWidth: (MediaQuery.of(context).size.width * 0.75).clamp(240.0, 760.0),
-                  ),
+                  constraints: BoxConstraints(maxWidth: math.min(isUser ? room * 0.82 : room, 640)),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isUser ? _userBubbleColor : Colors.white,
+                    color: isUser ? AppColors.primaryDeep : AppColors.surface,
+                    border: isUser ? null : Border.all(color: AppColors.line),
                     borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(18),
-                      topRight: const Radius.circular(18),
-                      bottomLeft: Radius.circular(isUser ? 18 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 18),
+                      topLeft: const Radius.circular(AppRadius.lg),
+                      topRight: const Radius.circular(AppRadius.lg),
+                      bottomLeft: Radius.circular(isUser ? AppRadius.lg : 4),
+                      bottomRight: Radius.circular(isUser ? 4 : AppRadius.lg),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.07),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                    border: isUser
-                        ? null
-                        : Border.all(color: const Color(0xFFE2E8F0), width: 0.5),
                   ),
                   child: _buildMessageText(message.text, isUser),
                 ),
                 if (!isUser && message.matchedVenues.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  _buildMatchedVenuesCarousel(message.matchedVenues),
+                  const SizedBox(height: 8),
+                  _buildMatchedVenues(message.matchedVenues, room),
                 ],
                 Padding(
                   padding: const EdgeInsets.only(top: 3, left: 2, right: 2),
-                  child: Text(
-                    timeStr,
-                    style: const TextStyle(
-                      color: Color(0xFF94A3B8),
-                      fontSize: 10,
-                    ),
-                  ),
+                  child: Text(time, style: const TextStyle(color: AppColors.faint, fontSize: 10.5)),
                 ),
               ],
             ),
           ),
-          if (isUser) ...[
-            Container(
-              width: 32,
-              height: 32,
-              margin: const EdgeInsets.only(left: 6, bottom: 2),
-              decoration: const BoxDecoration(
-                color: _userBubbleColor,
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Icon(Icons.person, color: Colors.white, size: 18),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 
-  Widget _buildMatchedVenuesCarousel(List<Venue> venues) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final carouselWidth = (screenWidth - 70).clamp(260.0, 1000.0);
-
-    return Container(
-      width: carouselWidth,
-      height: 242,
-      margin: const EdgeInsets.only(top: 4, bottom: 4),
-      child: ScrollConfiguration(
-        // Cho phép kéo bằng chuột / cảm ứng trên web & desktop
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
-        ),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: venues.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (context, index) => _buildVenueCard(venues[index]),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVenueCard(Venue venue) {
-    String sportName = 'Thể thao';
-    IconData sportIcon = Icons.sports;
-    Color sportColor = const Color(0xFF1E8449);
-    switch (venue.type.toLowerCase()) {
-      case 'pickleball':
-        sportName = 'Pickleball';
-        sportIcon = Icons.sports_tennis;
-        sportColor = const Color(0xFFD97706);
-        break;
-      case 'badminton':
-        sportName = 'Cầu lông';
-        sportIcon = Icons.sports_tennis_rounded;
-        sportColor = const Color(0xFF2563EB);
-        break;
-      case 'football':
-        sportName = 'Bóng đá';
-        sportIcon = Icons.sports_soccer;
-        sportColor = const Color(0xFF059669);
-        break;
-      case 'tennis':
-        sportName = 'Tennis';
-        sportIcon = Icons.sports_baseball;
-        sportColor = const Color(0xFF7C3AED);
-        break;
-    }
-
-    return Container(
-      width: 236,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  /// Sân tìm được: màn rộng xếp thẻ có ảnh theo hàng, màn hẹp xếp thẻ ngang theo cột.
+  Widget _buildMatchedVenues(List<Venue> venues, double width) {
+    if (width < 520) {
+      return Column(
         children: [
-          // Ảnh sân + Nhãn môn thể thao + Điểm đánh giá
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
-            child: Stack(
-              children: [
-                SizedBox(
-                  height: 100,
-                  width: 236,
-                  child: VenueImageView(
-                    imageUrl: venue.displayImage,
-                    fit: BoxFit.cover,
-                    width: 236,
-                    height: 100,
-                  ),
-                ),
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.35),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.4),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 7,
-                  left: 7,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: sportColor.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(sportIcon, color: Colors.white, size: 11),
-                        const SizedBox(width: 3),
-                        Text(
-                          sportName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 7,
-                  right: 7,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star, color: Colors.amber, size: 11),
-                        const SizedBox(width: 2.5),
-                        Text(
-                          venue.ratingLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          for (final v in venues) Padding(padding: const EdgeInsets.only(bottom: 8), child: _venueRow(v)),
+        ],
+      );
+    }
+    final columns = ((width + 10) / 210).floor().clamp(2, 4);
+    final cardWidth = math.min((width - 10 * (columns - 1)) / columns, 240.0);
+    return Wrap(spacing: 10, runSpacing: 10, children: [for (final v in venues) _venueCard(v, cardWidth)]);
+  }
 
-          // Thông tin sân
+  static const _sportNames = {
+    'badminton': 'Cầu lông',
+    'pickleball': 'Pickleball',
+    'football': 'Bóng đá',
+    'tennis': 'Tennis',
+    'basketball': 'Bóng rổ',
+  };
+
+  static String _where(Venue v) => v.distance.isEmpty ? v.district : '${v.district} · ${v.distance}';
+
+  BoxDecoration get _venueBox => BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.line),
+      );
+
+  Widget _photoTag(Widget child, Color background) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: child,
+      );
+
+  Widget _venueCard(Venue venue, double width) {
+    return Container(
+      width: width,
+      clipBehavior: Clip.antiAlias,
+      decoration: _venueBox,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              SizedBox(
+                height: 108,
+                width: width,
+                child: VenueImageView(imageUrl: venue.displayImage, fit: BoxFit.cover, width: width, height: 108),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: _photoTag(
+                  Text(
+                    _sportNames[venue.type.toLowerCase()] ?? 'Thể thao',
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.ink),
+                  ),
+                  AppColors.surface,
+                ),
+              ),
+              Positioned(
+                bottom: 8,
+                left: 8,
+                child: _photoTag(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded, color: AppColors.cta, size: 13),
+                      const SizedBox(width: 3),
+                      Text(
+                        venue.ratingLabel,
+                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  const Color(0xC70F172A),
+                ),
+              ),
+            ],
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(9, 7, 9, 4),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -747,112 +684,29 @@ Bạn cần tìm sân nào?''';
                   venue.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                    color: Color(0xFF1E293B),
-                  ),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink),
                 ),
                 const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 11, color: Color(0xFF64748B)),
-                    const SizedBox(width: 2),
-                    Expanded(
-                      child: Text(
-                        venue.distance.isEmpty ? venue.district : '${venue.district} • ${venue.distance}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  _where(venue),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   venue.price,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF004E7C),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primaryDark),
                 ),
-              ],
-            ),
-          ),
-
-          const Spacer(),
-
-          // 2 nút thao tác trực tiếp: ĐẶT SÂN & CHI TIẾT
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => VisualBookingScreen(venue: venue),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.calendar_month, size: 12, color: Colors.white),
-                    label: const Text(
-                      'ĐẶT SÂN',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF075985),
-                      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      elevation: 1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  flex: 2,
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => VenueDetailScreen(venue: venue),
-                        ),
-                      );
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      side: const BorderSide(color: Color(0xFF075985), width: 1),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
-                    child: const Text(
-                      'Chi tiết',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF075985),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _bookButton(venue)),
+                    const SizedBox(width: 6),
+                    _detailButton(venue),
+                  ],
                 ),
               ],
             ),
@@ -862,9 +716,79 @@ Bạn cần tìm sân nào?''';
     );
   }
 
+  Widget _venueRow(Venue venue) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: _venueBox,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: VenueImageView(imageUrl: venue.displayImage, fit: BoxFit.cover, width: 72, height: 72),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  venue.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_where(venue)} · ${venue.price}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [_bookButton(venue), _detailButton(venue)]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _smallButtonText = TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w700);
+
+  Widget _bookButton(Venue venue) => FilledButton(
+        onPressed: () => _open(VisualBookingScreen(venue: venue)),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.cta,
+          foregroundColor: AppColors.ink,
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: _smallButtonText,
+        ),
+        child: const Text('Đặt sân'),
+      );
+
+  Widget _detailButton(Venue venue) => OutlinedButton(
+        onPressed: () => _open(VenueDetailScreen(venue: venue)),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryDeep,
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: _smallButtonText,
+        ),
+        child: const Text('Chi tiết'),
+      );
+
   Widget _buildMessageText(String text, bool isUser) {
-    final baseColor = isUser ? Colors.white : const Color(0xFF1E293B);
-    final boldColor = isUser ? Colors.white : const Color(0xFF075985);
+    final baseColor = isUser ? Colors.white : AppColors.ink;
+    final boldColor = isUser ? Colors.white : AppColors.primaryDeep;
     final base = TextStyle(color: baseColor, fontSize: 13.5, height: 1.5);
     final bold = TextStyle(color: boldColor, fontSize: 13.5, fontWeight: FontWeight.bold, height: 1.5);
 
@@ -902,39 +826,17 @@ Bạn cần tìm sân nào?''';
 
   Widget _buildTypingIndicator() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, left: 50),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _botAvatar(),
           Container(
-            width: 32,
-            height: 32,
-            margin: const EdgeInsets.only(right: 6),
-            decoration: const BoxDecoration(
-              color: _aiBubbleColor,
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Icon(Icons.smart_toy_rounded, color: Colors.white, size: 18),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(18),
-                topRight: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-                bottomLeft: Radius.circular(4),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.07),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.line),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -945,14 +847,7 @@ Bạn cần tìm sân nào?''';
                 const SizedBox(width: 4),
                 _buildDot(300),
                 const SizedBox(width: 8),
-                Text(
-                  'Đang tra cứu dữ liệu...',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
+                const Text('Đang tra cứu dữ liệu...', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ],
             ),
           ),
@@ -969,10 +864,10 @@ Bạn cần tìm sân nào?''';
       builder: (context, value, child) {
         return AnimatedContainer(
           duration: Duration(milliseconds: 300 + delayMs),
-          width: 8,
-          height: 8,
+          width: 7,
+          height: 7,
           decoration: BoxDecoration(
-            color: _primaryGreen.withValues(alpha: 0.4 + value * 0.6),
+            color: AppColors.primary.withValues(alpha: 0.4 + value * 0.6),
             shape: BoxShape.circle,
           ),
         );
@@ -981,78 +876,57 @@ Bạn cần tìm sân nào?''';
   }
 
   Widget _buildInputBar() {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: BorderSide(color: color),
+        );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.line)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-              ),
-              child: TextField(
-                controller: _textController,
-                enabled: !_isLoading,
-                maxLines: null,
-                textInputAction: TextInputAction.send,
-                onSubmitted: _sendMessage,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-                decoration: InputDecoration(
-                  hintText: 'Hỏi về sân, giá, lịch đặt, chính sách...',
-                  hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13.5),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chat-input'),
+                    controller: _textController,
+                    enabled: !_isLoading,
+                    maxLines: null,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: _sendMessage,
+                    style: const TextStyle(fontSize: 14, color: AppColors.ink),
+                    decoration: InputDecoration(
+                      hintText: 'Hỏi về sân, giá, lịch đặt, chính sách...',
+                      hintStyle: const TextStyle(color: AppColors.faint, fontSize: 13.5),
+                      filled: true,
+                      fillColor: AppColors.bg,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      enabledBorder: border(AppColors.line),
+                      disabledBorder: border(AppColors.line),
+                      focusedBorder: border(AppColors.primary),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  key: const ValueKey('chat-send'),
+                  tooltip: 'Gửi',
+                  onPressed: _isLoading ? null : () => _sendMessage(_textController.text),
+                  style: IconButton.styleFrom(backgroundColor: AppColors.primaryDeep, minimumSize: const Size(44, 44)),
+                  icon: Icon(_isLoading ? Icons.hourglass_top_rounded : Icons.send_rounded, size: 20),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: _isLoading ? null : () => _sendMessage(_textController.text),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: _isLoading
-                    ? null
-                    : const LinearGradient(
-                        colors: [_primaryGreen, _lightGreen],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                color: _isLoading ? Colors.grey[300] : null,
-                shape: BoxShape.circle,
-                boxShadow: _isLoading
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: _primaryGreen.withValues(alpha: 0.4),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-              ),
-              child: Icon(
-                _isLoading ? Icons.hourglass_top_rounded : Icons.send_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

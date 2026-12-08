@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:alobooking/models/user.dart';
 import 'package:alobooking/models/venue.dart';
 import 'package:alobooking/screens/visual_booking_screen.dart';
@@ -143,7 +145,7 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Đây là sân demo'), findsOneWidget);
       expect(find.textContaining('Tổng giờ: 0h00'), findsWidgets);
-      expect(find.text('TIẾP THEO'), findsOneWidget);
+      expect(find.text('Tiếp theo'), findsOneWidget);
     });
 
     testWidgets('không cho chọn giờ và không hiện giá bịa khi sân chưa niêm yết giá', (tester) async {
@@ -204,13 +206,57 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Tổng giờ: 1h00'), findsWidgets);
 
-    await tester.tap(find.text('TIẾP THEO'));
+    await tester.tap(find.text('Tiếp theo'));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Xác Nhận Đặt Sân'), findsOneWidget);
+    expect(find.text('Xác nhận đặt sân'), findsOneWidget);
     expect(find.textContaining('Chuyển khoản ngân hàng bằng mã VietQR'), findsOneWidget);
     expect(find.text('Tiền mặt tại sân'), findsNothing);
-    expect(find.text('XÁC NHẬN & THANH TOÁN'), findsOneWidget);
+    expect(find.text('Xác nhận & thanh toán'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Xác nhận xong thì ghi đơn và mở trang chuyển khoản; "Đóng" quay về bảng giờ', (tester) async {
+    AuthService.setCurrentUserForTest(AppUser(
+      uid: 'u1',
+      fullName: 'Khách Thử',
+      email: 'khach@example.com',
+      phone: '0900000000',
+    ));
+    final commits = <String>[];
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    await http.runWithClient(() async {
+      await _openBooking(tester, _venue());
+      await tester.ensureVisible(find.byKey(const ValueKey('slot-0-18')));
+      await tester.tap(find.byKey(const ValueKey('slot-0-18')));
+      await tester.pump();
+      await tester.tap(find.text('Tiếp theo'));
+      await settle();
+      await tester.tap(find.text('Xác nhận & thanh toán'));
+      await settle();
+
+      expect(commits.where((body) => body.contains('/bookings/BK-') && body.contains('/locks/')), isNotEmpty);
+      expect(find.text('Chuyển khoản để giữ sân'), findsOneWidget);
+      expect(find.textContaining('Giữ chỗ còn'), findsOneWidget);
+      // Kiểm thử không khai báo tài khoản nhận tiền nên trang phải nói rõ thay vì vẽ mã QR
+      expect(find.textContaining('chưa khai báo tài khoản nhận tiền'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Đóng'));
+      await tester.tap(find.text('Đóng'));
+      await settle();
+      expect(find.text('Đặt lịch trực quan'), findsOneWidget);
+      expect(find.textContaining('Tổng giờ: 0h00'), findsWidgets);
+    }, () => MockClient((request) async {
+          if (request.url.path.endsWith(':commit')) commits.add(request.body);
+          return http.Response(request.url.path.endsWith(':runQuery') ? '[]' : '{}', 200,
+              headers: {'content-type': 'application/json'});
+        }));
     expect(tester.takeException(), isNull);
   });
 }
