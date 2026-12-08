@@ -269,7 +269,7 @@ extension _HomeAdminSidebar on _HomeScreenState {
               Expanded(
                 child: _buildMiniStatCard(
                   'D.Thu/ngày',
-                  '4.25Tr',
+                  _todayStats == null ? '—' : AdminStats.fmtCompact(_todayStats!.revenue),
                   Icons.monetization_on_outlined,
                   const Color(0xFFFBBF24),
                 ),
@@ -277,8 +277,8 @@ extension _HomeAdminSidebar on _HomeScreenState {
               const SizedBox(width: 6),
               Expanded(
                 child: _buildMiniStatCard(
-                  'Đơn đặt',
-                  '28',
+                  'Đơn/ngày',
+                  _todayStats == null ? '—' : '${_todayStats!.orders}',
                   Icons.calendar_month_outlined,
                   const Color(0xFFA855F7),
                 ),

@@ -56,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSidebarExpanded = true;
   String _adminCourtSearch = '';
   bool _showOnlyMyVenues = false;
+  AdminStats? _todayStats; // số của hôm nay ở thanh quản trị; null: đang tải hoặc không đọc được đơn
 
   bool _isMyVenue(Venue venue) => VenuePermission.canManage(
         role: _isAdmin ? 'admin' : (_isOwner ? 'owner' : ''),
@@ -145,6 +146,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
+    if (_isAdmin) _loadTodayStats();
+  }
+
+  Future<void> _loadTodayStats() async {
+    FirestoreService.lastLoadFailed = false;
+    final bookings = await FirestoreService.getBookings();
+    if (!mounted || FirestoreService.lastLoadFailed) return;
+    setState(() => _todayStats = AdminStats.compute(bookings: bookings, venues: _allVenues, period: AdminPeriod.today));
   }
 
   List<Venue> get _filteredVenues {
