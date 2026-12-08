@@ -79,6 +79,14 @@ erDiagram
     string type
     bool isRead
   }
+  SETTINGS {
+    string id PK "chatbot"
+    string model
+    float temperature
+    int maxOutputTokens
+    string extraInstructions
+    bool useModel
+  }
   NEWS {
     string id PK
     string title

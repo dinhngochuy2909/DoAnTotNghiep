@@ -119,7 +119,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - **Hiệu năng:** để đỡ tốn lượt đọc Firestore (gói miễn phí có hạn mức mỗi ngày): danh sách sân lưu đệm 30 phút, lịch bận lưu đệm 2 phút và màn đặt sân chỉ hỏi ngày đang xem, đánh giá chỉ hỏi sân đang xem.
 - **Bảo mật:** Firebase Authentication giữ mật khẩu; luật Firestore (`alobooking/firestore.rules`) phân quyền theo vai trò ở phía máy chủ, mặc định từ chối; khóa Gemini, khóa SePay và tài khoản nhận tiền nằm ngoài mã nguồn; bản web công khai không chứa khóa Gemini.
 - **Khả dụng:** giao diện tiếng Việt, dùng được từ màn hình điện thoại đến máy tính. Trên web, tải lại trang vẫn giữ đăng nhập cho tới khi đăng xuất.
-- **Tương thích:** trình duyệt hiện đại, đã kiểm thử trên Chrome. Bản Android (APK, build ngày 30/11/2026) đã chạy thử trên máy ảo Android 16: xem danh sách sân và màn đặt sân với dữ liệu thật; chưa thử đăng nhập, đặt và thanh toán trên Android.
+- **Tương thích:** trình duyệt hiện đại, đã kiểm thử trên Chrome. Bản Android (APK, build ngày 08/12/2026) đã chạy thử trên máy ảo Android 16 với bộ mô phỏng Firebase và dữ liệu mẫu: đăng nhập, xem sân, đặt sân đến màn thanh toán; chưa thử chuyển khoản thật trên Android.
 - **Kiểm thử:** `flutter test`, `dart analyze --fatal-infos` (không còn vấn đề nào), kiểm thử máy nhận webhook, và trên bộ mô phỏng Firebase: kiểm thử luật bảo mật cùng luồng đăng ký, đặt, duyệt, hủy. Tất cả chạy trên GitHub Actions (`.github/workflows/ci.yml`).
 - **Đánh giá trợ lý khi không có Gemini:** `test/data/chatbot_questions.json` gồm 49 câu dùng để chỉnh luật và 25 câu giữ riêng; một câu chỉ tính đúng khi mọi ý đều đúng. Ngày 30/11/2026: trước khi chỉnh đúng 39/49 và 18/25, sau khi chỉnh theo bộ thứ nhất đúng 49/49 và 19/25. Bộ câu do người phát triển tự viết, chưa phải câu của người dùng thật.
 - **Kiểm thử tích hợp AI:** `test/integration/gemini_live_test.dart` gọi Gemini thật, tự bỏ qua khi không có khóa. Ngày 28/11/2026: ba model ưu tiên trả lời HTTP 200, model dự phòng cuối `gemini-flash-latest` quá 40 giây không trả lời.
@@ -155,7 +155,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 
 ## 6. CHƯA THỰC HIỆN (hướng phát triển)
 
-- Hoàn thiện bản Android (bản đồ, nhớ đăng nhập, chọn ảnh, vị trí) và thử đủ luồng đặt sân; bản iOS chưa build.
+- Hoàn thiện bản Android (bản đồ, nhớ đăng nhập, chọn ảnh, vị trí) và thử chuyển khoản thật trên điện thoại; bản iOS chưa build.
 - Gợi ý sân và khung giờ cá nhân hóa theo lịch sử người dùng.
 - Dự báo theo khung giờ và loại sân; so sánh thêm các thuật toán dự báo khác.
 - Cập nhật thông tin cá nhân, thanh toán tại sân, đặt cố định theo tháng.

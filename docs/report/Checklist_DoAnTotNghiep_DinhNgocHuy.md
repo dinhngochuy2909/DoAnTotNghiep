@@ -29,6 +29,7 @@ Cập nhật theo sản phẩm thực tế. `[x]` đã xong, `[ ]` chưa làm.
 
 ### Giai đoạn 4: Tích hợp AI và Dashboard (Tuần 13 - 14)
 - [x] Chatbot RAG với Gemini.
+- [x] Chatbot chỉ trả lời chuyện sân thể thao; quản trị viên cấu hình mô hình và cách trả lời (mục Trợ lý AI).
 - [x] Bộ câu hỏi đánh giá phần hiểu câu hỏi khi không có Gemini.
 - [x] Thẻ dự báo số đơn 7 ngày trong trang quản trị và chatbot.
 - [x] Dashboard doanh thu, lượt đặt, tỷ lệ hủy, giờ cao điểm.
@@ -42,9 +43,9 @@ Cập nhật theo sản phẩm thực tế. `[x]` đã xong, `[ ]` chưa làm.
 - [x] Triển khai web trên Firebase Hosting: https://alobooking-b2484.web.app
 - [x] Bảo mật phía máy chủ (Firebase Authentication + luật Firestore).
 - [x] Chống đặt trùng giờ ở máy chủ, tự hủy đơn giữ chỗ quá 15 phút.
-- [x] Build bản Android và chạy thử trên máy ảo (xem sân, màn đặt sân).
-- [ ] Bản Android: bản đồ, nhớ đăng nhập, thử đủ luồng đặt và thanh toán.
-- [x] Cập nhật cuốn báo cáo với ảnh giao diện mới và các thay đổi ngày 30/11/2026.
+- [x] Build bản Android và chạy thử trên máy ảo (đăng nhập, xem sân, đặt sân đến màn thanh toán).
+- [ ] Bản Android: bản đồ, nhớ đăng nhập, thử chuyển khoản thật.
+- [x] Cập nhật cuốn báo cáo với ảnh giao diện mới và các thay đổi đến ngày 08/12/2026.
 - [ ] Giảng viên góp ý và chỉnh sửa cuốn báo cáo.
 - [ ] Chuẩn bị slide thuyết trình.
 - [ ] Hồ sơ bảo vệ.
