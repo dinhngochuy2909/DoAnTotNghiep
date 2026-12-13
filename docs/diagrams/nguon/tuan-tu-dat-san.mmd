@@ -22,10 +22,10 @@ sequenceDiagram
   APP-->>KH: Dấu tích, đặt sân thành công
   Note over APP,SP: Quá 15 phút chưa trả tiền: máy nhận hủy đơn, gỡ khóa giờ
   Note over CS,APP: Khi chưa tự xác nhận được (chuyển thiếu, sai nội dung)
-  CS->>APP: Mở tab Đơn Đặt
+  CS->>APP: Mở mục Đơn đặt
   APP->>FS: Đọc đơn của sân mình
   FS-->>APP: Danh sách đơn
-  CS->>APP: Bấm Xác nhận đơn
+  CS->>APP: Bấm Xác nhận
   APP->>FS: Đơn: Đã xác nhận
   APP->>FS: Phiếu thu: Thành công
   APP-->>CS: Cập nhật trạng thái
