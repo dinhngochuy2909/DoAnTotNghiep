@@ -67,6 +67,7 @@ flutter:
   # Dữ liệu mô phỏng để minh họa mô hình dự đoán số đơn (không phải đơn thật)
   assets:
     - assets/demo/simulated_bookings.json
+    - assets/hero/home.jpg
     - assets/venues/badminton/
     - assets/venues/football/
     - assets/venues/pickleball/

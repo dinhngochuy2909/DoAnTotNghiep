@@ -1,0 +1,5 @@
+home.jpg: ảnh nền ô tìm kiếm ở trang chủ.
+Nguồn: Pexels, ảnh số 38503139 (sân đất nện, người chơi tung bóng giao).
+https://www.pexels.com/photo/38503139/
+Giấy phép Pexels (dùng miễn phí, kể cả mục đích thương mại, không bắt buộc ghi nguồn).
+Đã cắt thành dải ngang 1920x540 và nén lại.

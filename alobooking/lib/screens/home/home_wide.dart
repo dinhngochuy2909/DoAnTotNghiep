@@ -19,9 +19,10 @@ extension _HomeWide on _HomeScreenState {
       decoration: const BoxDecoration(
         color: AppColors.ink,
         image: DecorationImage(
-          image: AssetImage('assets/venues/badminton/11.jpg'),
+          image: AssetImage('assets/hero/home.jpg'),
           fit: BoxFit.cover,
-          colorFilter: ColorFilter.mode(Color(0xA60F172A), BlendMode.srcATop),
+          alignment: Alignment(0, -0.35),
+          colorFilter: ColorFilter.mode(Color(0x590F172A), BlendMode.srcATop),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
