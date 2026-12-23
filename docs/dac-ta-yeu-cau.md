@@ -88,6 +88,11 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Đơn, dòng lịch bận, phiếu thu và khóa giữ giờ được ghi trong một lần (được cả hoặc không).
 - Ô giờ đã đặt công khai ở collection `slots`, không có tên, số điện thoại hay số tiền.
 
+**Bản đồ**
+- Trang chi tiết sân có nút "Xem trên bản đồ" và màn đặt lịch có nút "Xem bản đồ" (trên điện thoại là biểu tượng bản đồ). Bấm nút thì bản đồ mở chồng lên màn đang xem, phóng tới đúng cụm sân (mức phóng 16, ghim ở giữa), thẻ sân mở sẵn và sân đứng đầu danh sách bên cạnh; nút quay lại đưa khách về màn đặt lịch đang dở.
+- Bản đồ là trang Leaflet nhúng trong khung iframe nên ứng dụng gửi lệnh `FOCUS_VENUE` bằng `postMessage`. Trang bản đồ vẽ lại toàn bộ ghim mỗi lần nhận danh sách sân (việc đó đóng thẻ đang mở), nên ứng dụng chờ 500 ms sau lần gửi danh sách cuối rồi mới gửi lệnh phóng. Khi có hai bản đồ xếp chồng (bản đồ → Đặt sân → Xem bản đồ), chỉ bản mới nhất nhận và gửi thông điệp.
+- Các nút này chỉ hiện trên bản web; bản Android chưa có bản đồ nên ẩn chúng.
+
 **Tài khoản**
 - Quên mật khẩu: Firebase Authentication gửi thư chứa đường dẫn đặt mật khẩu mới tới email đã đăng ký; ứng dụng không cho biết email đó có tài khoản hay không.
 
@@ -149,7 +154,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Đơn tạo trước khi có khóa giữ giờ không có khóa và không tự hết hạn.
 - Trên bản web công khai, trợ lý chỉ gọi Gemini (qua cổng của máy nhận, bật từ 05/12/2026) khi khách đã đăng nhập; khách chưa đăng nhập nhận câu trả lời theo phương án dự phòng. Giới hạn 30 câu mỗi 10 phút được đếm riêng ở từng máy chủ của Cloudflare, nên chỉ chặn được lạm dụng thô.
 - Lịch trống và khách quen vẫn đối chiếu sân theo tên.
-- Bản Android chưa có bản đồ, chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
+- Bản Android chưa có bản đồ (các nút "Xem bản đồ" bị ẩn ở đó), chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
 - Số đơn thật còn ít nên mô hình dự báo chưa chứng minh được hiệu quả trên dữ liệu thật. Kết quả trên dữ liệu mô phỏng chỉ cho thấy mô hình tìm lại được các quy luật đã gài.
 - Chưa có cổng thanh toán; việc đối soát tự động dựa vào webhook của SePay.
 

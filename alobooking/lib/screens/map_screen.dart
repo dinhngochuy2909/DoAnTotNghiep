@@ -12,7 +12,12 @@ import 'visual_booking_screen.dart';
 /// Màn hình BẢN ĐỒ — hiển thị sân trên bản đồ OpenStreetMap & định vị GPS người dùng
 class MapScreen extends StatefulWidget {
   final List<Venue> venues;
-  const MapScreen({super.key, required this.venues});
+
+  /// Sân cần xem ngay khi mở (khách bấm "Xem bản đồ" ở màn đặt sân hay chi tiết sân): sân đó được chọn sẵn,
+  /// đứng đầu danh sách, còn bản đồ phóng tới ghim và mở thẻ sân. Null = mở bản đồ như bình thường.
+  final int? focusVenueId;
+
+  const MapScreen({super.key, required this.venues, this.focusVenueId});
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -48,6 +53,13 @@ class _MapScreenState extends State<MapScreen> {
   /// Sân gửi sang bản đồ (đã lọc theo từ khóa và quận). Chỉ tính lại khi bộ lọc đổi: bản đồ vẽ lại ghim mỗi
   /// khi nhận một danh sách khác, kéo theo đóng thẻ sân đang mở.
   late List<Venue> _mapVenues = widget.venues;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.focusVenueId;
+    if (id != null) _selectedVenue = widget.venues.where((v) => v.id == id).firstOrNull;
+  }
 
   @override
   void didUpdateWidget(covariant MapScreen oldWidget) {
@@ -97,6 +109,12 @@ class _MapScreenState extends State<MapScreen> {
         list.sort((a, b) => low(a).compareTo(low(b)));
       case 'rating':
         list.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    // Sân khách đang muốn xem đứng đầu danh sách (khi chưa chọn cách sắp xếp khác)
+    final focus = widget.focusVenueId;
+    if (focus != null && _sort == 'best') {
+      final i = list.indexWhere((v) => v.id == focus);
+      if (i > 0) list.insert(0, list.removeAt(i));
     }
     return list;
   }
@@ -343,6 +361,7 @@ class _MapScreenState extends State<MapScreen> {
       child: VenueMapViewWidget(
         venues: _mapVenues,
         selectedType: _selectedType,
+        initialFocusVenueId: widget.focusVenueId,
         onVenueSelected: _onVenueSelected,
         onBookVenue: (id) {
           final v = widget.venues.where((item) => item.id == id).firstOrNull;

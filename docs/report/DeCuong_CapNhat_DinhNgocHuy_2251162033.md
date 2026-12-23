@@ -142,6 +142,7 @@ Xây dựng các sơ đồ:
 ### Module đặt sân
 
 - Tìm kiếm, lọc sân và xem bản đồ.
+- Từ trang chi tiết sân và màn đặt lịch mở bản đồ tới đúng cụm sân đang xem.
 - Xem lịch theo sân con và giờ.
 - Kiểm tra trùng giờ trước khi lưu.
 - Đặt nhiều khung giờ trong một lần.

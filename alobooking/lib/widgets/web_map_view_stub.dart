@@ -8,6 +8,7 @@ class VenueMapViewWidget extends StatelessWidget {
   final Function(int venueId)? onBookVenue;
   final Function(String sport)? onFilterChanged;
   final Function(double lat, double lng)? onUserLocated;
+  final int? initialFocusVenueId;
 
   const VenueMapViewWidget({
     super.key,
@@ -17,6 +18,7 @@ class VenueMapViewWidget extends StatelessWidget {
     this.onBookVenue,
     this.onFilterChanged,
     this.onUserLocated,
+    this.initialFocusVenueId,
   });
 
   @override

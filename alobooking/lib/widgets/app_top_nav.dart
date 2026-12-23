@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../models/venue.dart';
@@ -39,6 +40,18 @@ class AppNav {
   static double sidePadding(double width, {double maxWidth = maxContentWidth, double min = 24}) {
     final side = (width - maxWidth) / 2;
     return side > min ? side : min;
+  }
+
+  /// Bản đồ chỉ chạy trên web (bản Android chưa có), nên nút "Xem bản đồ" chỉ hiện khi giá trị này đúng.
+  /// Không dùng hằng kIsWeb trực tiếp để kiểm thử bật được nút trên máy chạy thử.
+  static bool mapSupported = kIsWeb;
+
+  /// Mở bản đồ và đưa [venue] vào giữa bản đồ, thẻ sân mở sẵn. Khác [go]: mở chồng lên màn hình đang xem
+  /// để nút quay lại đưa khách về đúng chỗ đang đặt sân.
+  static void showOnMap(BuildContext context, Venue venue) {
+    // Danh sách chung chưa tải (mở thẳng vào trang đặt sân) thì vẫn có ít nhất sân này
+    final all = venues.any((v) => v.id == venue.id) ? venues : [...venues, venue];
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MapScreen(venues: all, focusVenueId: venue.id)));
   }
 
   /// Chuyển sang một mục. Trang chủ là màn hình gốc, các mục khác luôn nằm ngay trên trang chủ

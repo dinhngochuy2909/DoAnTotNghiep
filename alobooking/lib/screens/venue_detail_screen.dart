@@ -653,6 +653,14 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (AppNav.mapSupported)
+                OutlinedButton.icon(
+                  key: const ValueKey('detail-map'),
+                  onPressed: () => AppNav.showOnMap(context, v),
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.primaryDeep),
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text('Xem trên bản đồ'),
+                ),
               if (wide) ...[
                 OutlinedButton.icon(
                   onPressed: _share,

@@ -279,6 +279,9 @@ class _VisualBookingScreenState extends State<VisualBookingScreen> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatbotScreen()));
   }
 
+  /// Mở bản đồ, phóng tới đúng cụm sân đang đặt.
+  void _openMap() => AppNav.showOnMap(context, widget.venue);
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context).size;
