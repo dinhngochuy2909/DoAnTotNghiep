@@ -42,16 +42,19 @@ class AppNav {
     return side > min ? side : min;
   }
 
-  /// Bản đồ chỉ chạy trên web (bản Android chưa có), nên nút "Xem bản đồ" chỉ hiện khi giá trị này đúng.
+  /// Bản đồ chỉ chạy trên web (bản Android chưa có), nên nút "Chỉ đường" chỉ hiện khi giá trị này đúng.
   /// Không dùng hằng kIsWeb trực tiếp để kiểm thử bật được nút trên máy chạy thử.
   static bool mapSupported = kIsWeb;
 
-  /// Mở bản đồ và đưa [venue] vào giữa bản đồ, thẻ sân mở sẵn. Khác [go]: mở chồng lên màn hình đang xem
-  /// để nút quay lại đưa khách về đúng chỗ đang đặt sân.
-  static void showOnMap(BuildContext context, Venue venue) {
+  /// Mở bản đồ và đưa [venue] vào giữa bản đồ, thẻ sân mở sẵn; với [route] thì bản đồ còn lấy vị trí của khách
+  /// và vẽ đường tới sân, hiện số km. Khác [go]: mở chồng lên màn hình đang xem để nút quay lại đưa khách về đúng
+  /// chỗ đang đặt sân.
+  static void showOnMap(BuildContext context, Venue venue, {bool route = false}) {
     // Danh sách chung chưa tải (mở thẳng vào trang đặt sân) thì vẫn có ít nhất sân này
     final all = venues.any((v) => v.id == venue.id) ? venues : [...venues, venue];
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MapScreen(venues: all, focusVenueId: venue.id)));
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MapScreen(venues: all, focusVenueId: venue.id, startRoute: route),
+    ));
   }
 
   /// Chuyển sang một mục. Trang chủ là màn hình gốc, các mục khác luôn nằm ngay trên trang chủ

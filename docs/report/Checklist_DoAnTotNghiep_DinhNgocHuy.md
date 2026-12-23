@@ -15,7 +15,7 @@ Cập nhật theo sản phẩm thực tế. `[x]` đã xong, `[ ]` chưa làm.
 - [x] Quản lý sân: thêm, sửa, xóa, loại sân, giá, giờ mở cửa, duyệt sân mới.
 - [x] Khách hàng: đăng ký, đăng nhập, lịch sử đặt, đánh giá, thông báo.
 - [ ] Khách hàng cập nhật thông tin cá nhân.
-- [x] Đặt sân: tìm kiếm, xem sân trên bản đồ (kể cả mở bản đồ tới đúng sân từ trang chi tiết và màn đặt lịch), xem lịch trống, đặt; chủ sân và quản trị viên hủy đơn.
+- [x] Đặt sân: tìm kiếm, xem sân trên bản đồ (kể cả chỉ đường từ chỗ khách tới đúng sân, có số km, từ trang chi tiết và màn đặt lịch), xem lịch trống, đặt; chủ sân và quản trị viên hủy đơn.
 - [x] Thanh toán VietQR và xác nhận giao dịch.
 - [x] Tự xác nhận đơn khi tiền về qua webhook SePay (đã thử bằng thông báo giả lập có chữ ký).
 - [x] Đăng ký webhook trên SePay và thử bằng chuyển khoản thật (29/11/2026).

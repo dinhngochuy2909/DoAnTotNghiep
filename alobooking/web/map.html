@@ -180,10 +180,45 @@
     .iw-addr { font-size: 11px; color: #64748b; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .iw-dist { font-size: 11px; color: #0284c7; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 3px; }
     .iw-hours { font-size: 11px; color: #0284c7; font-weight: 600; margin-bottom: 8px; }
-    .iw-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 8px; gap: 8px; }
+    .iw-footer { border-top: 1px solid #f1f5f9; padding-top: 8px; }
     .iw-price { font-size: 12px; font-weight: 800; color: #0284c7; }
-    .iw-book-btn { background: #f59e0b; color: #0f172a; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .iw-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .iw-route-btn, .iw-book-btn { flex: 1; padding: 7px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .iw-route-btn { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+    .iw-route-btn:hover { background: #bae6fd; }
+    .iw-book-btn { background: #f59e0b; color: #0f172a; border: none; }
     .iw-book-btn:hover { background: #d97706; }
+
+    /* Bảng đường đi: hiện ở cuối bản đồ khi khách bấm "Chỉ đường" */
+    .route-panel {
+      display: none;
+      position: absolute;
+      left: 12px;
+      bottom: 62px;
+      z-index: 1000;
+      width: min(380px, calc(100% - 24px));
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.28);
+      padding: 10px 12px 12px 12px;
+    }
+    .route-panel.show { display: block; }
+    .route-head { display: flex; align-items: flex-start; gap: 8px; }
+    .route-title { flex: 1; font-size: 12px; font-weight: 700; color: #475569; line-height: 1.35; }
+    .route-close { border: none; background: #f1f5f9; color: #0f172a; width: 24px; height: 24px; min-width: 24px; border-radius: 50%; font-size: 16px; line-height: 22px; cursor: pointer; font-family: inherit; }
+    .route-close:hover { background: #e2e8f0; }
+    .route-stats { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 2px 0; }
+    .route-km { font-size: 22px; font-weight: 800; color: #0369a1; }
+    .route-min { font-size: 13px; font-weight: 700; color: #334155; }
+    .route-note { font-size: 11px; color: #64748b; line-height: 1.4; margin-top: 2px; }
+    .route-gmaps { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #ffffff; background: #0284c7; padding: 7px 12px; border-radius: 8px; text-decoration: none; }
+    .route-gmaps:hover { background: #0369a1; }
+    /* Bản đồ nhỏ (màn hình hẹp): bỏ ghi chú để bảng không che hết bản đồ */
+    @media (max-height: 320px) {
+      .route-note { display: none; }
+      .route-gmaps { margin-top: 4px; padding: 5px 10px; }
+      .route-km { font-size: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -213,6 +248,20 @@
   <div class="venue-count-badge">
     <div class="venue-count-dot"></div>
     <span id="venueCountText">Đang tải danh sách sân…</span>
+  </div>
+
+  <!-- Bảng đường đi từ vị trí của khách tới sân (điền bằng JavaScript, chỉ dùng textContent) -->
+  <div class="route-panel" id="routePanel" role="status">
+    <div class="route-head">
+      <div class="route-title" id="routeTitle"></div>
+      <button class="route-close" onclick="clearRoute()" title="Tắt chỉ đường" aria-label="Tắt chỉ đường">&times;</button>
+    </div>
+    <div class="route-stats">
+      <span class="route-km" id="routeKm"></span>
+      <span class="route-min" id="routeMin"></span>
+    </div>
+    <div class="route-note" id="routeNote"></div>
+    <a class="route-gmaps" id="routeGmaps" href="#" target="_blank" rel="noopener">Mở Google Maps để dẫn đường</a>
   </div>
 
   <!-- Bản đồ nền OpenStreetMap qua Leaflet: không cần khóa API -->
@@ -350,7 +399,7 @@
       if (currentUserPos) {
         var d = getDistanceFromLatLonInKm(currentUserPos.lat, currentUserPos.lng, v.lat, v.lng);
         var dStr = d < 1.0 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km';
-        distHtml = '<div class="iw-dist">Cách bạn: ' + dStr + '</div>';
+        distHtml = '<div class="iw-dist">Cách bạn: ' + dStr + ' (đường thẳng)</div>';
       }
 
       return '<div class="iw-card">' +
@@ -366,7 +415,10 @@
           '<div class="iw-hours">Giờ mở: ' + esc(v.hours || '06:00 - 23:00') + '</div>' +
           '<div class="iw-footer">' +
             '<div class="iw-price">' + esc(v.price || 'Liên hệ') + '</div>' +
-            '<button class="iw-book-btn" onclick="bookVenue(' + Number(v.id) + ')">Đặt sân</button>' +
+            '<div class="iw-actions">' +
+              '<button class="iw-route-btn" onclick="showRoute(' + Number(v.id) + ')">Chỉ đường</button>' +
+              '<button class="iw-book-btn" onclick="bookVenue(' + Number(v.id) + ')">Đặt sân</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -496,6 +548,190 @@
       }
     }
 
+    // Chấm xanh và vòng sai số quanh vị trí của khách (dùng chung cho "Vị trí của tôi" và "Chỉ đường")
+    function drawUserMarker(lat, lng, accuracy) {
+      if (!map) return;
+      if (window.userMarker) map.removeLayer(window.userMarker);
+      if (window.userCircle) map.removeLayer(window.userCircle);
+      window.userCircle = L.circle([lat, lng], { radius: Math.min(accuracy || 20, 250), color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.15, weight: 1.5 }).addTo(map);
+      window.userMarker = L.circleMarker([lat, lng], { radius: 9, fillColor: '#2563eb', color: '#fff', weight: 3.5, fillOpacity: 1 }).addTo(map);
+      window.userMarker.bindPopup('<div style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e293b;">Vị trí hiện tại của bạn</div>');
+    }
+
+    // ===== Chỉ đường từ vị trí của khách tới sân =====
+    // Đường đi lấy từ máy chủ định tuyến OSRM dùng dữ liệu OpenStreetMap (miễn phí, không cần khóa API).
+    // Thử máy chủ chính trước, hỏng hoặc quá chậm thì thử máy chủ phụ, cả hai hỏng thì chỉ vẽ đường thẳng.
+    // Chỉ tọa độ xuất phát và tọa độ sân được gửi đi; không gửi tên, tài khoản hay dữ liệu nào khác.
+    var ROUTE_SERVERS = [
+      'https://router.project-osrm.org/route/v1/driving/',
+      'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
+    ];
+    var ROUTE_TIMEOUT_MS = 9000;
+    var routeLayer = null;
+    // Số thứ tự lần chỉ đường gần nhất: kết quả của lần cũ (khách bấm sân khác, hoặc tắt) bị bỏ
+    var routeToken = 0;
+
+    function findVenue(id) {
+      for (var i = 0; i < venuesData.length; i++) {
+        if (Number(venuesData[i].id) === Number(id)) return venuesData[i];
+      }
+      return null;
+    }
+
+    function fmtDistance(km) {
+      return km < 1.0 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km';
+    }
+
+    function fmtDuration(seconds) {
+      var m = Math.max(1, Math.round(seconds / 60));
+      if (m < 60) return m + ' phút';
+      return Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút';
+    }
+
+    // Đường dẫn mở Google Maps (ở tab mới, trên điện thoại sẽ mở ứng dụng) để dẫn đường từng bước
+    function googleDirectionsUrl(v, from) {
+      var url = 'https://www.google.com/maps/dir/?api=1&destination=' + Number(v.lat) + ',' + Number(v.lng) + '&travelmode=driving';
+      if (from) url += '&origin=' + Number(from.lat) + ',' + Number(from.lng);
+      return url;
+    }
+
+    function setRoutePanel(p) {
+      document.getElementById('routeTitle').textContent = p.title || '';
+      document.getElementById('routeKm').textContent = p.km || '';
+      document.getElementById('routeMin').textContent = p.time || '';
+      document.getElementById('routeNote').textContent = p.note || '';
+      document.getElementById('routeGmaps').href = p.gmaps || '#';
+      document.getElementById('routePanel').classList.add('show');
+    }
+
+    function removeRouteLayer() {
+      if (routeLayer && map) map.removeLayer(routeLayer);
+      routeLayer = null;
+    }
+
+    function clearRoute() {
+      routeToken++;
+      removeRouteLayer();
+      document.getElementById('routePanel').classList.remove('show');
+    }
+
+    function showRoute(venueId) {
+      var v = findVenue(venueId);
+      if (!v || !hasCoords(v) || !map) return;
+      removeRouteLayer();
+      var token = ++routeToken;
+      var title = 'Đường đến ' + v.name;
+      setRoutePanel({ title: title, km: '…', note: 'Đang lấy vị trí của bạn…', gmaps: googleDirectionsUrl(v, null) });
+
+      if (!navigator.geolocation) {
+        setRoutePanel({ title: title, km: '', note: 'Trình duyệt này không hỗ trợ định vị, nên chưa tính được khoảng cách. Bạn vẫn có thể mở Google Maps để chỉ đường.', gmaps: googleDirectionsUrl(v, null) });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          if (token !== routeToken) return;
+          var from = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          currentUserPos = from;
+          drawUserMarker(from.lat, from.lng, pos.coords.accuracy);
+          setRoutePanel({ title: title, km: '…', note: 'Đang tìm đường đi…', gmaps: googleDirectionsUrl(v, from) });
+          requestRoute(from, v, token);
+        },
+        function(err) {
+          if (token !== routeToken) return;
+          var denied = err && err.code === 1;
+          setRoutePanel({
+            title: title,
+            km: '',
+            note: denied
+              ? 'Bạn chưa cho phép trang dùng vị trí. Hãy bật quyền Vị trí cho trang rồi bấm Chỉ đường lại; hoặc mở Google Maps để chỉ đường.'
+              : 'Chưa xác định được vị trí của bạn. Hãy thử lại sau ít giây; hoặc mở Google Maps để chỉ đường.',
+            gmaps: googleDirectionsUrl(v, null)
+          });
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    function requestRoute(from, v, token) {
+      var path = from.lng + ',' + from.lat + ';' + Number(v.lng) + ',' + Number(v.lat) + '?overview=full&geometries=geojson&steps=false';
+      var next = 0;
+      function tryNext() {
+        if (token !== routeToken) return;
+        if (next >= ROUTE_SERVERS.length) { drawStraightLine(from, v); return; }
+        var url = ROUTE_SERVERS[next++] + path;
+        var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = setTimeout(function() { if (ctl) ctl.abort(); }, ROUTE_TIMEOUT_MS);
+        fetch(url, ctl ? { signal: ctl.signal } : undefined)
+          .then(function(res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function(data) {
+            clearTimeout(timer);
+            if (token !== routeToken) return;
+            if (!data || data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('Không có đường đi');
+            drawRoute(from, v, data.routes[0]);
+          })
+          .catch(function(e) {
+            clearTimeout(timer);
+            console.warn('Route error:', e);
+            tryNext();
+          });
+      }
+      tryNext();
+    }
+
+    function drawRoute(from, v, route) {
+      var pts = route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+      removeRouteLayer();
+      // Nét trắng viền dưới để đường xanh nổi trên mọi nền bản đồ
+      routeLayer = L.layerGroup([
+        L.polyline(pts, { color: '#ffffff', weight: 9, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }),
+        L.polyline(pts, { color: '#2563eb', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false })
+      ]).addTo(map);
+      userMarkerOnTop();
+      fitRoute(pts);
+      setRoutePanel({
+        title: 'Đường đến ' + v.name,
+        km: fmtDistance(route.distance / 1000),
+        time: 'khoảng ' + fmtDuration(route.duration) + ' đi xe',
+        note: 'Tính theo đường ô tô, chưa tính tắc đường nên thời gian chỉ là ước tính. Muốn dẫn đường từng bước, mở Google Maps.',
+        gmaps: googleDirectionsUrl(v, from)
+      });
+    }
+
+    // Không lấy được đường đi từ máy chủ định tuyến: vẽ đường thẳng và nói rõ đó là đường chim bay
+    function drawStraightLine(from, v) {
+      var pts = [[from.lat, from.lng], [Number(v.lat), Number(v.lng)]];
+      removeRouteLayer();
+      routeLayer = L.layerGroup([
+        L.polyline(pts, { color: '#2563eb', weight: 4, opacity: 0.9, dashArray: '8 10', interactive: false })
+      ]).addTo(map);
+      userMarkerOnTop();
+      fitRoute(pts);
+      var km = getDistanceFromLatLonInKm(from.lat, from.lng, Number(v.lat), Number(v.lng));
+      setRoutePanel({
+        title: 'Đường đến ' + v.name,
+        km: fmtDistance(km),
+        time: '(đường chim bay)',
+        note: 'Chưa tải được đường đi nên bản đồ chỉ nối thẳng hai điểm. Mở Google Maps để xem đường đi thật.',
+        gmaps: googleDirectionsUrl(v, from)
+      });
+    }
+
+    // Đường đi vẽ sau nên nằm đè lên chấm vị trí của khách; đưa chấm lên trên để thấy điểm xuất phát
+    function userMarkerOnTop() {
+      if (window.userCircle) window.userCircle.bringToBack();
+      if (window.userMarker) window.userMarker.bringToFront();
+    }
+
+    // Thu phóng cho thấy cả đường đi, chừa chỗ cho thanh lọc phía trên và bảng đường đi phía dưới
+    function fitRoute(pts) {
+      // Thẻ sân đang mở sẽ che đoạn đường gần sân, nên đóng lại khi đã có đường để vẽ
+      map.closePopup();
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 70], paddingBottomRight: [40, 170], maxZoom: 16, animate: false });
+    }
+
     // Geolocation: locate user position
     function locateUser() {
       var badge = document.getElementById('venueCountText');
@@ -516,11 +752,8 @@
 
           if (map) {
             map.setView([lat, lng], 15);
-            if (window.userMarker) map.removeLayer(window.userMarker);
-            if (window.userCircle) map.removeLayer(window.userCircle);
-            window.userCircle = L.circle([lat, lng], { radius: Math.min(accuracy, 250), color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.15, weight: 1.5 }).addTo(map);
-            window.userMarker = L.circleMarker([lat, lng], { radius: 9, fillColor: '#2563eb', color: '#fff', weight: 3.5, fillOpacity: 1 }).addTo(map);
-            window.userMarker.bindPopup('<div style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e293b;">Vị trí hiện tại của bạn</div>').openPopup();
+            drawUserMarker(lat, lng, accuracy);
+            window.userMarker.openPopup();
           }
 
           // Calculate closest venue
@@ -596,6 +829,8 @@
         renderMarkers();
       } else if (data.type === 'LOCATE_USER') {
         locateUser();
+      } else if (data.type === 'ROUTE_TO_VENUE') {
+        showRoute(data.venueId);
       }
     });
   </script>

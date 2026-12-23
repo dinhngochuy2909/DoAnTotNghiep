@@ -44,15 +44,15 @@ extension _BookingHeader on _VisualBookingScreenState {
             const SizedBox(width: 8),
             if (AppNav.mapSupported) ...[
               TextButton.icon(
-                key: const ValueKey('booking-map'),
+                key: const ValueKey('booking-route'),
                 onPressed: _openMap,
                 style: TextButton.styleFrom(
                   backgroundColor: AppColors.primarySoft,
                   foregroundColor: AppColors.primaryDeep,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text('Xem bản đồ'),
+                icon: const Icon(Icons.directions_rounded, size: 18),
+                label: const Text('Chỉ đường'),
               ),
               const SizedBox(width: 8),
             ],
@@ -69,10 +69,10 @@ extension _BookingHeader on _VisualBookingScreenState {
           ] else ...[
             if (AppNav.mapSupported)
               IconButton(
-                key: const ValueKey('booking-map'),
-                tooltip: 'Xem sân trên bản đồ',
+                key: const ValueKey('booking-route'),
+                tooltip: 'Chỉ đường đến sân',
                 onPressed: _openMap,
-                icon: const Icon(Icons.map_outlined, color: AppColors.primaryDark),
+                icon: const Icon(Icons.directions_rounded, color: AppColors.primaryDark),
               ),
             IconButton(
               tooltip: 'AI Dự Báo',

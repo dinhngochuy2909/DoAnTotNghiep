@@ -48,6 +48,9 @@ class VenueMapViewWidget extends StatefulWidget {
   /// Sân cần phóng tới ngay khi bản đồ mở (ví dụ khách bấm "Xem bản đồ" ở màn đặt sân); null = không phóng.
   final int? initialFocusVenueId;
 
+  /// Sau khi phóng tới sân, bản đồ còn vẽ đường từ vị trí của khách tới sân (khách bấm "Chỉ đường").
+  final bool initialRoute;
+
   const VenueMapViewWidget({
     super.key,
     required this.venues,
@@ -57,6 +60,7 @@ class VenueMapViewWidget extends StatefulWidget {
     this.onFilterChanged,
     this.onUserLocated,
     this.initialFocusVenueId,
+    this.initialRoute = false,
   });
 
   @override
@@ -175,6 +179,8 @@ class _VenueMapViewWidgetState extends State<VenueMapViewWidget> {
     _focusTimer = Timer(_focusDelay, () {
       _pendingFocus = null;
       focusMapVenue(id);
+      // Phóng tới sân trước để lỡ không lấy được vị trí của khách thì vẫn thấy sân; có vị trí thì đường đi thay chỗ
+      if (widget.initialRoute) routeToMapVenue(id);
     });
   }
 
@@ -219,6 +225,9 @@ void triggerLocateUser() => _postToMap({'type': 'LOCATE_USER'});
 
 /// Phóng tới ghim của một sân và mở thẻ của sân đó.
 void focusMapVenue(int venueId) => _postToMap({'type': 'FOCUS_VENUE', 'venueId': venueId});
+
+/// Bảo bản đồ vẽ đường từ vị trí của khách tới sân và hiện số km (như khi khách bấm "Chỉ đường" trên thẻ sân).
+void routeToMapVenue(int venueId) => _postToMap({'type': 'ROUTE_TO_VENUE', 'venueId': venueId});
 
 /// Khung bản đồ đang hiện. Khi nhiều bản đồ xếp chồng thì trong trang có nhiều iframe cùng mã: lấy khung hiện
 /// cuối cùng (bản mới nhất), không có khung nào hiện thì lấy khung cuối cùng.

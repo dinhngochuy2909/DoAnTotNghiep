@@ -106,7 +106,7 @@ Nghiên cứu các công nghệ sử dụng:
 - Firebase Hosting: triển khai ứng dụng web.
 - Gemini API và xếp hạng BM25: truy xuất tri thức và sinh câu trả lời cho chatbot.
 - Open-Meteo: dự báo thời tiết và dữ liệu thời tiết lịch sử.
-- VietQR và OpenStreetMap (thư viện Leaflet): mã chuyển khoản và bản đồ.
+- VietQR, OpenStreetMap (thư viện Leaflet) và OSRM: mã chuyển khoản, bản đồ và đường đi tới sân.
 - SePay và Cloudflare Workers: báo tiền về bằng webhook và tự xác nhận đơn.
 - Python: thu thập tin tức, thời tiết và sinh dữ liệu mô phỏng.
 - Git/GitHub: quản lý mã nguồn.
@@ -142,7 +142,7 @@ Xây dựng các sơ đồ:
 ### Module đặt sân
 
 - Tìm kiếm, lọc sân và xem bản đồ.
-- Từ trang chi tiết sân và màn đặt lịch mở bản đồ tới đúng cụm sân đang xem.
+- Từ trang chi tiết sân và màn đặt lịch bấm "Chỉ đường": bản đồ mở tới đúng cụm sân, vẽ đường từ vị trí của khách và hiện số km.
 - Xem lịch theo sân con và giờ.
 - Kiểm tra trùng giờ trước khi lưu.
 - Đặt nhiều khung giờ trong một lần.

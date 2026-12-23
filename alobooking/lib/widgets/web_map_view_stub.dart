@@ -9,6 +9,7 @@ class VenueMapViewWidget extends StatelessWidget {
   final Function(String sport)? onFilterChanged;
   final Function(double lat, double lng)? onUserLocated;
   final int? initialFocusVenueId;
+  final bool initialRoute;
 
   const VenueMapViewWidget({
     super.key,
@@ -19,6 +20,7 @@ class VenueMapViewWidget extends StatelessWidget {
     this.onFilterChanged,
     this.onUserLocated,
     this.initialFocusVenueId,
+    this.initialRoute = false,
   });
 
   @override
@@ -40,3 +42,5 @@ void openMapInNewTab() {}
 void triggerLocateUser() {}
 
 void focusMapVenue(int venueId) {}
+
+void routeToMapVenue(int venueId) {}

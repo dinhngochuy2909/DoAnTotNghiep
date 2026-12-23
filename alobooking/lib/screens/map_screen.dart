@@ -17,7 +17,11 @@ class MapScreen extends StatefulWidget {
   /// đứng đầu danh sách, còn bản đồ phóng tới ghim và mở thẻ sân. Null = mở bản đồ như bình thường.
   final int? focusVenueId;
 
-  const MapScreen({super.key, required this.venues, this.focusVenueId});
+  /// Khách bấm "Chỉ đường": ngoài việc phóng tới sân, bản đồ lấy vị trí của khách và vẽ đường tới sân.
+  /// Chỉ có nghĩa khi có [focusVenueId].
+  final bool startRoute;
+
+  const MapScreen({super.key, required this.venues, this.focusVenueId, this.startRoute = false});
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -128,6 +132,38 @@ class _MapScreenState extends State<MapScreen> {
 
   void _book(Venue v) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => VisualBookingScreen(venue: v)));
+  }
+
+  /// "Chỉ đường" ở một dòng của danh sách: bản đồ lấy vị trí của khách rồi vẽ đường tới sân, hiện số km.
+  void _routeTo(Venue v) {
+    setState(() => _selectedVenue = v);
+    routeToMapVenue(v.id);
+  }
+
+  Widget _routeButton(Venue v) {
+    final label = AppNav.isWide(context);
+    return OutlinedButton(
+      key: ValueKey('map-route-${v.id}'),
+      onPressed: () => _routeTo(v),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primaryDeep,
+        side: const BorderSide(color: AppColors.primary),
+        minimumSize: const Size(0, 30),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.symmetric(horizontal: label ? 10 : 8),
+        textStyle: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      child: Tooltip(
+        message: 'Chỉ đường đến ${v.name}',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.directions_rounded, size: 16),
+            if (label) ...const [SizedBox(width: 4), Text('Chỉ đường')],
+          ],
+        ),
+      ),
+    );
   }
 
   void _locateUserNow() {
@@ -362,6 +398,7 @@ class _MapScreenState extends State<MapScreen> {
         venues: _mapVenues,
         selectedType: _selectedType,
         initialFocusVenueId: widget.focusVenueId,
+        initialRoute: widget.startRoute,
         onVenueSelected: _onVenueSelected,
         onBookVenue: (id) {
           final v = widget.venues.where((item) => item.id == id).firstOrNull;
@@ -504,6 +541,10 @@ class _MapScreenState extends State<MapScreen> {
                                     fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primaryDeep)),
                           ),
                           const SizedBox(width: 8),
+                          if (AppNav.mapSupported) ...[
+                            _routeButton(v),
+                            const SizedBox(width: 6),
+                          ],
                           FilledButton(
                             onPressed: () => _book(v),
                             style: FilledButton.styleFrom(

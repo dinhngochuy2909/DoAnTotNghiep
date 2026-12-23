@@ -28,7 +28,7 @@ Tài liệu mô tả đúng sản phẩm hiện có trong mã nguồn. Những p
 | Chatbot | Truy xuất dữ liệu (lọc + BM25) rồi sinh câu trả lời | RAG + Gemini API |
 | Dự báo | Số đơn theo ngày và tỷ lệ hủy | Hồi quy Poisson (IRLS, điều chuẩn L2) và logistic (L2) viết bằng Dart thuần |
 | Thời tiết | Hiện tại, dự báo và lịch sử | Open-Meteo |
-| Bản đồ | Vị trí cụm sân | OpenStreetMap qua thư viện Leaflet (không cần khóa API) |
+| Bản đồ | Vị trí cụm sân, đường đi từ chỗ khách tới sân | OpenStreetMap qua thư viện Leaflet; tính đường bằng OSRM trên dữ liệu OpenStreetMap (máy chủ công cộng); đều không cần khóa API |
 | Triển khai | Trang web tĩnh | Firebase Hosting |
 | Đối soát thanh toán | Nhận thông báo tiền về, xác nhận đơn | Webhook SePay + Cloudflare Worker (`sepay-webhook/`) |
 | Script dữ liệu | Tin RSS, thời tiết, đơn mô phỏng, bảng huấn luyện | Python (`alobooking/tool/`) |
@@ -89,8 +89,11 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Ô giờ đã đặt công khai ở collection `slots`, không có tên, số điện thoại hay số tiền.
 
 **Bản đồ**
-- Trang chi tiết sân có nút "Xem trên bản đồ" và màn đặt lịch có nút "Xem bản đồ" (trên điện thoại là biểu tượng bản đồ). Bấm nút thì bản đồ mở chồng lên màn đang xem, phóng tới đúng cụm sân (mức phóng 16, ghim ở giữa), thẻ sân mở sẵn và sân đứng đầu danh sách bên cạnh; nút quay lại đưa khách về màn đặt lịch đang dở.
-- Bản đồ là trang Leaflet nhúng trong khung iframe nên ứng dụng gửi lệnh `FOCUS_VENUE` bằng `postMessage`. Trang bản đồ vẽ lại toàn bộ ghim mỗi lần nhận danh sách sân (việc đó đóng thẻ đang mở), nên ứng dụng chờ 500 ms sau lần gửi danh sách cuối rồi mới gửi lệnh phóng. Khi có hai bản đồ xếp chồng (bản đồ → Đặt sân → Xem bản đồ), chỉ bản mới nhất nhận và gửi thông điệp.
+- Trang chi tiết sân và màn đặt lịch có nút "Chỉ đường" (trên điện thoại là biểu tượng chỉ đường). Bấm nút thì bản đồ mở chồng lên màn đang xem, phóng tới đúng cụm sân (mức phóng 16, ghim ở giữa), xin vị trí của khách rồi vẽ đường từ chỗ khách tới sân. Bảng ở cuối bản đồ hiện số km theo đường đi, thời gian ước tính, nút mở Google Maps để dẫn đường từng bước và nút tắt. Nút quay lại đưa khách về màn đặt lịch đang dở.
+- Thẻ sân trên bản đồ và mỗi dòng trong danh sách bên cạnh bản đồ cũng có nút "Chỉ đường" cho từng sân.
+- Đường đi lấy từ máy chủ định tuyến OSRM dùng dữ liệu OpenStreetMap (máy chủ công cộng, không cần khóa): thử `router.project-osrm.org` trước (chờ tối đa 9 giây), hỏng thì thử `routing.openstreetmap.de`, cả hai hỏng thì chỉ nối thẳng hai điểm và ghi rõ là đường chim bay. Chỉ hai cặp tọa độ (chỗ khách và chỗ sân) được gửi đi, không gửi tên sân hay tài khoản. Thời gian tính theo đường ô tô, chưa tính tắc đường nên chỉ là ước tính.
+- Khách không cho trình duyệt dùng vị trí: bảng báo rõ lý do, thẻ sân vẫn mở, nút Google Maps vẫn dẫn đường được (Google tự lấy vị trí). Bấm "Chỉ đường" ở sân khác hoặc tắt giữa chừng thì kết quả của lần bấm cũ bị bỏ.
+- Bản đồ là trang Leaflet nhúng trong khung iframe nên ứng dụng gửi các lệnh `FOCUS_VENUE` và `ROUTE_TO_VENUE` bằng `postMessage`. Trang bản đồ vẽ lại toàn bộ ghim mỗi lần nhận danh sách sân (việc đó đóng thẻ đang mở), nên ứng dụng chờ 500 ms sau lần gửi danh sách cuối rồi mới gửi lệnh phóng và lệnh vẽ đường. Khi có hai bản đồ xếp chồng (bản đồ → Đặt sân → Chỉ đường), chỉ bản mới nhất nhận và gửi thông điệp.
 - Các nút này chỉ hiện trên bản web; bản Android chưa có bản đồ nên ẩn chúng.
 
 **Tài khoản**
@@ -154,7 +157,7 @@ Vai trò chỉ lấy từ trường `role` đã lưu, không suy ra từ email.
 - Đơn tạo trước khi có khóa giữ giờ không có khóa và không tự hết hạn.
 - Trên bản web công khai, trợ lý chỉ gọi Gemini (qua cổng của máy nhận, bật từ 05/12/2026) khi khách đã đăng nhập; khách chưa đăng nhập nhận câu trả lời theo phương án dự phòng. Giới hạn 30 câu mỗi 10 phút được đếm riêng ở từng máy chủ của Cloudflare, nên chỉ chặn được lạm dụng thô.
 - Lịch trống và khách quen vẫn đối chiếu sân theo tên.
-- Bản Android chưa có bản đồ (các nút "Xem bản đồ" bị ẩn ở đó), chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
+- Bản Android chưa có bản đồ (các nút "Chỉ đường" bị ẩn ở đó), chưa chọn được ảnh và vị trí, và không nhớ đăng nhập sau khi đóng ứng dụng.
 - Số đơn thật còn ít nên mô hình dự báo chưa chứng minh được hiệu quả trên dữ liệu thật. Kết quả trên dữ liệu mô phỏng chỉ cho thấy mô hình tìm lại được các quy luật đã gài.
 - Chưa có cổng thanh toán; việc đối soát tự động dựa vào webhook của SePay.
 
