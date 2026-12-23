@@ -319,4 +319,66 @@ void main() {
       expect(page, contains("data.type === 'ROUTE_TO_VENUE'"));
     });
   });
+
+  group('Danh sách từng bước trong bảng đường đi', () {
+    final page = File('web/map.html').readAsStringSync();
+    String between(String start, String end) {
+      final a = page.indexOf(start);
+      final b = page.indexOf(end, a + start.length);
+      expect(a, greaterThanOrEqualTo(0), reason: 'không thấy $start');
+      expect(b, greaterThan(a), reason: 'không thấy $end sau $start');
+      return page.substring(a, b);
+    }
+
+    test('yêu cầu máy chủ định tuyến trả kèm các bước rẽ', () {
+      expect(page, contains('geometries=geojson&steps=true'));
+      expect(page, isNot(contains('steps=false')));
+      expect(page, contains('buildSteps(route)'));
+    });
+
+    test('bảng có nút "Xem các bước đi" và danh sách bước; mỗi loại bước có câu chỉ dẫn tiếng Việt', () {
+      expect(page, contains('id="routeStepsBtn"'));
+      expect(page, contains('id="routeSteps"'));
+      expect(page, contains("'Xem các bước đi ('"));
+      expect(page, contains('function stepInstruction(st)'));
+      for (final phrase in [
+        'Xuất phát',
+        'Đã đến nơi',
+        'Rẽ trái',
+        'Rẽ phải',
+        'Quay đầu xe',
+        'Vào vòng xuyến',
+        'Tại ngã ba',
+        'Cuối đường',
+        'Nhập làn',
+      ]) {
+        expect(page, contains(phrase), reason: 'thiếu câu "$phrase"');
+      }
+      // lối ra vòng xuyến liền sau lối vào chỉ lặp ý, được gộp vào bước trước
+      expect(page, contains("type === 'exit roundabout'"));
+    });
+
+    test('tên đường lấy từ dữ liệu ngoài chỉ được đưa vào danh sách bước bằng textContent', () {
+      final render = between('function stepIconEl(ic)', 'function toggleSteps()');
+      expect(render, contains('tx.textContent = s.text;'));
+      expect(render, contains('ds.textContent = s.dist;'));
+      expect(render, isNot(contains('innerHTML')));
+      expect(render, isNot(contains('insertAdjacentHTML')));
+      expect(between('function stepInstruction(st)', 'function stepIcon(st)'), isNot(contains('innerHTML')));
+    });
+
+    test('đường chim bay không có bước nào để liệt kê; xóa đường thì xóa luôn danh sách bước', () {
+      expect(between('function drawStraightLine(', 'function userMarkerOnTop()'), isNot(contains('steps:')));
+      expect(between('function clearRoute()', 'var TURN_VI'), contains('renderSteps([])'));
+      // đường không kèm bước thì ghi chú gợi ý mở Google Maps
+      expect(page, contains("Muốn xem từng bước, mở Google Maps."));
+    });
+
+    test('mở hoặc đóng danh sách thì thu phóng lại để bảng không che đường; màn hình thấp thì ẩn danh sách', () {
+      expect(between('function toggleSteps()', 'function focusStep(i)'), contains('fitRoute(routePts)'));
+      expect(page, contains('function panelClearance()'));
+      expect(page, contains('paddingBottomRight: [40, panelClearance()]'));
+      expect(page, contains('@media (max-height: 420px)'));
+    });
+  });
 }

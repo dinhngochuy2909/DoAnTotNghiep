@@ -213,11 +213,33 @@
     .route-note { font-size: 11px; color: #64748b; line-height: 1.4; margin-top: 2px; }
     .route-gmaps { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #ffffff; background: #0284c7; padding: 7px 12px; border-radius: 8px; text-decoration: none; }
     .route-gmaps:hover { background: #0369a1; }
+    /* Hàng nút dưới bảng: "Xem các bước đi" (khi có) và "Mở Google Maps" */
+    .route-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+    .route-actions .route-gmaps { margin-top: 0; }
+    .route-steps-btn { border: none; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; color: #ffffff; background: #0284c7; padding: 7px 12px; border-radius: 8px; }
+    .route-steps-btn:hover { background: #0369a1; }
+    .route-steps-btn[hidden] { display: none; }
+    .route-actions.has-steps .route-gmaps { background: #e0f2fe; color: #075985; }
+    .route-actions.has-steps .route-gmaps:hover { background: #bae6fd; }
+    /* Danh sách từng bước: cuộn riêng trong bảng để không che hết bản đồ */
+    .route-steps { display: none; list-style: none; margin: 10px 0 0 0; padding: 0; max-height: min(260px, calc(100vh - 300px)); overflow-y: auto; border-top: 1px solid #e2e8f0; }
+    .route-steps.open { display: block; }
+    .route-step { margin: 0; padding: 0; border-bottom: 1px solid #f1f5f9; }
+    .route-step button { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; background: none; border: none; border-radius: 6px; padding: 8px 4px; cursor: pointer; font-family: inherit; color: #0f172a; }
+    .route-step button:hover, .route-step.active button { background: #f1f5f9; }
+    .route-step-icon { width: 22px; height: 22px; flex: none; color: #0369a1; }
+    .route-step.is-arrive .route-step-icon { color: #d97706; }
+    .route-step-text { flex: 1; font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+    .route-step-dist { font-size: 11px; font-weight: 700; color: #64748b; white-space: nowrap; padding-top: 1px; }
     /* Bản đồ nhỏ (màn hình hẹp): bỏ ghi chú để bảng không che hết bản đồ */
     @media (max-height: 320px) {
       .route-note { display: none; }
       .route-gmaps { margin-top: 4px; padding: 5px 10px; }
       .route-km { font-size: 18px; }
+    }
+    /* Quá thấp thì không đủ chỗ cho danh sách bước: chỉ giữ nút Google Maps */
+    @media (max-height: 420px) {
+      .route-steps-btn, .route-steps { display: none !important; }
     }
   </style>
 </head>
@@ -261,7 +283,11 @@
       <span class="route-min" id="routeMin"></span>
     </div>
     <div class="route-note" id="routeNote"></div>
-    <a class="route-gmaps" id="routeGmaps" href="#" target="_blank" rel="noopener">Mở Google Maps để dẫn đường</a>
+    <div class="route-actions" id="routeActions">
+      <button class="route-steps-btn" id="routeStepsBtn" type="button" onclick="toggleSteps()" aria-expanded="false" aria-controls="routeSteps" hidden></button>
+      <a class="route-gmaps" id="routeGmaps" href="#" target="_blank" rel="noopener" title="Mở Google Maps ở tab mới để dẫn đường trực tiếp">Mở Google Maps</a>
+    </div>
+    <ol class="route-steps" id="routeSteps" aria-live="off" aria-label="Các bước đi"></ol>
   </div>
 
   <!-- Bản đồ nền OpenStreetMap qua Leaflet: không cần khóa API -->
@@ -570,6 +596,10 @@
     var routeLayer = null;
     // Số thứ tự lần chỉ đường gần nhất: kết quả của lần cũ (khách bấm sân khác, hoặc tắt) bị bỏ
     var routeToken = 0;
+    // Các điểm của đường đang vẽ (để thu phóng lại khi mở/đóng danh sách bước) và danh sách bước đang hiện
+    var routePts = null;
+    var routeStepData = [];
+    var stepMarker = null;
 
     function findVenue(id) {
       for (var i = 0; i < venuesData.length; i++) {
@@ -588,31 +618,247 @@
       return Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút';
     }
 
-    // Đường dẫn mở Google Maps (ở tab mới, trên điện thoại sẽ mở ứng dụng) để dẫn đường từng bước
+    // Đường dẫn mở Google Maps (ở tab mới, trên điện thoại sẽ mở ứng dụng) để dẫn đường trực tiếp
     function googleDirectionsUrl(v, from) {
       var url = 'https://www.google.com/maps/dir/?api=1&destination=' + Number(v.lat) + ',' + Number(v.lng) + '&travelmode=driving';
       if (from) url += '&origin=' + Number(from.lat) + ',' + Number(from.lng);
       return url;
     }
 
+    // p.steps: danh sách bước (đã dựng bằng buildSteps); không có thì ẩn nút và danh sách bước
     function setRoutePanel(p) {
       document.getElementById('routeTitle').textContent = p.title || '';
       document.getElementById('routeKm').textContent = p.km || '';
       document.getElementById('routeMin').textContent = p.time || '';
       document.getElementById('routeNote').textContent = p.note || '';
       document.getElementById('routeGmaps').href = p.gmaps || '#';
+      renderSteps(p.steps || []);
       document.getElementById('routePanel').classList.add('show');
     }
 
     function removeRouteLayer() {
       if (routeLayer && map) map.removeLayer(routeLayer);
       routeLayer = null;
+      stepMarker = null;
+      routePts = null;
     }
 
     function clearRoute() {
       routeToken++;
       removeRouteLayer();
+      renderSteps([]);
       document.getElementById('routePanel').classList.remove('show');
+    }
+
+    // ===== Danh sách từng bước (dựng từ các bước OSRM trả về, viết lại bằng tiếng Việt) =====
+    var TURN_VI = {
+      'uturn': 'Quay đầu xe',
+      'sharp right': 'Rẽ gấp sang phải',
+      'right': 'Rẽ phải',
+      'slight right': 'Đi chếch sang phải',
+      'straight': 'Đi thẳng',
+      'slight left': 'Đi chếch sang trái',
+      'left': 'Rẽ trái',
+      'sharp left': 'Rẽ gấp sang trái'
+    };
+    // Góc xoay của mũi tên hướng lên (0 độ = đi thẳng)
+    var TURN_ANGLE = { 'uturn': 180, 'sharp right': 135, 'right': 90, 'slight right': 45, 'straight': 0, 'slight left': -45, 'left': -90, 'sharp left': -135 };
+
+    function roadName(st) {
+      return String((st && (st.name || st.ref)) || '').trim();
+    }
+
+    function compassVi(bearing) {
+      var names = ['bắc', 'đông bắc', 'đông', 'đông nam', 'nam', 'tây nam', 'tây', 'tây bắc'];
+      var b = ((Number(bearing) % 360) + 360) % 360;
+      return names[Math.round(b / 45) % 8];
+    }
+
+    function lowerFirst(s) {
+      return s.charAt(0).toLowerCase() + s.slice(1);
+    }
+
+    // Câu chỉ dẫn cho một bước. Chữ lấy từ dữ liệu ngoài (tên đường) chỉ được đưa vào trang bằng textContent.
+    function stepInstruction(st) {
+      var m = (st && st.maneuver) || {};
+      var type = m.type || '';
+      var mod = m.modifier || '';
+      var name = roadName(st);
+      var onto = name ? ' vào ' + name : '';
+      var along = name ? ' trên ' + name : '';
+      var side = mod.indexOf('left') >= 0 ? 'trái' : (mod.indexOf('right') >= 0 ? 'phải' : '');
+      var straight = !mod || mod === 'straight';
+      // Đi tiếp hoặc rẽ, tùy hướng
+      var go = function(word) {
+        if (mod === 'uturn') return TURN_VI.uturn;
+        return straight ? word + along : (TURN_VI[mod] || 'Đi tiếp') + onto;
+      };
+      switch (type) {
+        case 'depart':
+          return 'Xuất phát' + (typeof m.bearing_after === 'number' ? ', đi về hướng ' + compassVi(m.bearing_after) : '') + along;
+        case 'arrive':
+          return side ? 'Đã đến nơi, sân ở bên ' + side + ' đường' : 'Đã đến nơi';
+        case 'turn':
+          return go('Đi thẳng');
+        case 'merge':
+          return 'Nhập làn' + (side ? ' bên ' + side : '') + onto;
+        case 'on ramp':
+          return 'Đi theo đường dẫn' + (side ? ' bên ' + side : '') + (name ? ' lên ' + name : '');
+        case 'off ramp':
+          return 'Đi theo lối ra' + (side ? ' bên ' + side : '') + onto;
+        case 'fork':
+          return side ? 'Tại ngã ba, đi sang bên ' + side + onto : 'Tại ngã ba, đi thẳng' + along;
+        case 'end of road':
+          return side ? 'Cuối đường, rẽ ' + side + onto : 'Cuối đường, đi tiếp' + along;
+        case 'roundabout':
+        case 'rotary':
+          return 'Vào vòng xuyến' + (m.exit ? ', ra ở lối thứ ' + m.exit : '') + onto;
+        case 'roundabout turn':
+          return 'Tại vòng xuyến, ' + lowerFirst(go('Đi thẳng'));
+        case 'exit roundabout':
+        case 'exit rotary':
+          return 'Ra khỏi vòng xuyến' + onto;
+        default:
+          // new name, continue, notification...
+          return go('Đi tiếp');
+      }
+    }
+
+    function stepIcon(st) {
+      var m = (st && st.maneuver) || {};
+      var t = m.type || '';
+      if (t === 'depart') return { kind: 'depart', angle: 0 };
+      if (t === 'arrive') return { kind: 'arrive', angle: 0 };
+      if (t === 'roundabout' || t === 'rotary' || t === 'roundabout turn' || t === 'exit roundabout' || t === 'exit rotary') return { kind: 'round', angle: 0 };
+      var a = TURN_ANGLE[m.modifier];
+      return { kind: 'arrow', angle: a === undefined ? 0 : a };
+    }
+
+    // Quãng đường đi tiếp sau mỗi bước, làm tròn tới 10 m cho dễ đọc
+    function fmtStepDistance(meters) {
+      if (!(meters > 0)) return '';
+      if (meters < 1000) return Math.max(10, Math.round(meters / 10) * 10) + ' m';
+      return (meters / 1000).toFixed(1) + ' km';
+    }
+
+    function buildSteps(route) {
+      var out = [];
+      var legs = (route && route.legs) || [];
+      for (var i = 0; i < legs.length; i++) {
+        var steps = legs[i].steps || [];
+        for (var j = 0; j < steps.length; j++) {
+          var st = steps[j];
+          var loc = st && st.maneuver && st.maneuver.location;
+          if (!loc || loc.length < 2) continue;
+          var type = st.maneuver.type;
+          var meters = Number(st.distance) || 0;
+          // "Ra khỏi vòng xuyến" ngay sau "Vào vòng xuyến, ra ở lối thứ N" chỉ lặp lại ý trước: gộp quãng đường vào bước trước
+          var prev = out.length ? out[out.length - 1] : null;
+          if ((type === 'exit roundabout' || type === 'exit rotary') && prev && prev.round) {
+            prev.meters += meters;
+            prev.dist = fmtStepDistance(prev.meters);
+            continue;
+          }
+          out.push({
+            text: stepInstruction(st),
+            dist: fmtStepDistance(meters),
+            meters: meters,
+            icon: stepIcon(st),
+            lat: Number(loc[1]),
+            lng: Number(loc[0]),
+            arrive: type === 'arrive',
+            round: type === 'roundabout' || type === 'rotary'
+          });
+        }
+      }
+      return out;
+    }
+
+    function stepIconEl(ic) {
+      var NS = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'route-step-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('fill', 'currentColor');
+      var d;
+      if (ic.kind === 'depart') d = 'M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z';
+      else if (ic.kind === 'arrive') d = 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z';
+      else if (ic.kind === 'round') d = 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z';
+      else {
+        d = 'M12 3l7 8h-4.5v10h-5V11H5z';
+        if (ic.angle) svg.style.transform = 'rotate(' + ic.angle + 'deg)';
+      }
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+      return svg;
+    }
+
+    function stepsButtonLabel(open) {
+      return open ? 'Ẩn các bước đi' : 'Xem các bước đi (' + routeStepData.length + ')';
+    }
+
+    // Dựng lại danh sách bước trong bảng (luôn thu gọn); rỗng thì ẩn nút. Chữ chỉ đưa vào bằng textContent.
+    function renderSteps(steps) {
+      var list = document.getElementById('routeSteps');
+      var btn = document.getElementById('routeStepsBtn');
+      var actions = document.getElementById('routeActions');
+      list.textContent = '';
+      list.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+      routeStepData = steps || [];
+      if (!routeStepData.length) {
+        btn.hidden = true;
+        actions.classList.remove('has-steps');
+        return;
+      }
+      routeStepData.forEach(function(s, i) {
+        var li = document.createElement('li');
+        li.className = 'route-step' + (s.arrive ? ' is-arrive' : '');
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.title = 'Xem chỗ này trên bản đồ';
+        b.addEventListener('click', function() { focusStep(i); });
+        b.appendChild(stepIconEl(s.icon));
+        var tx = document.createElement('span');
+        tx.className = 'route-step-text';
+        tx.textContent = s.text;
+        b.appendChild(tx);
+        var ds = document.createElement('span');
+        ds.className = 'route-step-dist';
+        ds.textContent = s.dist;
+        b.appendChild(ds);
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+      btn.textContent = stepsButtonLabel(false);
+      btn.hidden = false;
+      actions.classList.add('has-steps');
+    }
+
+    // Mở/đóng danh sách bước; bảng đổi chiều cao nên thu phóng lại để đường đi không bị bảng che
+    function toggleSteps() {
+      var list = document.getElementById('routeSteps');
+      var btn = document.getElementById('routeStepsBtn');
+      var open = list.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = stepsButtonLabel(open);
+      if (routePts && map) fitRoute(routePts);
+    }
+
+    // Bấm một bước: đánh dấu chỗ rẽ đó và phóng bản đồ tới đó (chừa chỗ cho bảng ở phía dưới)
+    function focusStep(i) {
+      var s = routeStepData[i];
+      if (!s || !map) return;
+      var items = document.querySelectorAll('#routeSteps .route-step');
+      for (var k = 0; k < items.length; k++) items[k].classList.toggle('active', k === i);
+      if (stepMarker && routeLayer) routeLayer.removeLayer(stepMarker);
+      stepMarker = L.circleMarker([s.lat, s.lng], { radius: 10, color: '#ffffff', weight: 3, fillColor: '#f59e0b', fillOpacity: 1, interactive: false });
+      if (routeLayer) routeLayer.addLayer(stepMarker);
+      else stepMarker.addTo(map);
+      map.closePopup();
+      map.fitBounds(L.latLngBounds([[s.lat, s.lng]]), { paddingTopLeft: [40, 70], paddingBottomRight: [40, panelClearance()], maxZoom: 17, animate: false });
     }
 
     function showRoute(venueId) {
@@ -653,7 +899,7 @@
     }
 
     function requestRoute(from, v, token) {
-      var path = from.lng + ',' + from.lat + ';' + Number(v.lng) + ',' + Number(v.lat) + '?overview=full&geometries=geojson&steps=false';
+      var path = from.lng + ',' + from.lat + ';' + Number(v.lng) + ',' + Number(v.lat) + '?overview=full&geometries=geojson&steps=true';
       var next = 0;
       function tryNext() {
         if (token !== routeToken) return;
@@ -690,14 +936,18 @@
         L.polyline(pts, { color: '#2563eb', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false })
       ]).addTo(map);
       userMarkerOnTop();
-      fitRoute(pts);
+      routePts = pts;
+      var steps = buildSteps(route);
+      // Điền bảng trước rồi mới thu phóng, để biết bảng cao bao nhiêu mà chừa chỗ
       setRoutePanel({
         title: 'Đường đến ' + v.name,
         km: fmtDistance(route.distance / 1000),
         time: 'khoảng ' + fmtDuration(route.duration) + ' đi xe',
-        note: 'Tính theo đường ô tô, chưa tính tắc đường nên thời gian chỉ là ước tính. Muốn dẫn đường từng bước, mở Google Maps.',
-        gmaps: googleDirectionsUrl(v, from)
+        note: 'Tính theo đường ô tô, chưa tính tắc đường nên thời gian chỉ là ước tính.' + (steps.length ? '' : ' Muốn xem từng bước, mở Google Maps.'),
+        gmaps: googleDirectionsUrl(v, from),
+        steps: steps
       });
+      fitRoute(pts);
     }
 
     // Không lấy được đường đi từ máy chủ định tuyến: vẽ đường thẳng và nói rõ đó là đường chim bay
@@ -708,8 +958,8 @@
         L.polyline(pts, { color: '#2563eb', weight: 4, opacity: 0.9, dashArray: '8 10', interactive: false })
       ]).addTo(map);
       userMarkerOnTop();
-      fitRoute(pts);
       var km = getDistanceFromLatLonInKm(from.lat, from.lng, Number(v.lat), Number(v.lng));
+      // Đường thẳng không có bước rẽ nào để liệt kê
       setRoutePanel({
         title: 'Đường đến ' + v.name,
         km: fmtDistance(km),
@@ -717,6 +967,7 @@
         note: 'Chưa tải được đường đi nên bản đồ chỉ nối thẳng hai điểm. Mở Google Maps để xem đường đi thật.',
         gmaps: googleDirectionsUrl(v, from)
       });
+      fitRoute(pts);
     }
 
     // Đường đi vẽ sau nên nằm đè lên chấm vị trí của khách; đưa chấm lên trên để thấy điểm xuất phát
@@ -725,11 +976,19 @@
       if (window.userMarker) window.userMarker.bringToFront();
     }
 
+    // Chỗ chừa ở đáy bản đồ cho bảng đường đi (cao thấp tùy bảng đang đóng hay mở danh sách bước)
+    function panelClearance() {
+      var p = document.getElementById('routePanel');
+      var h = p && p.classList.contains('show') ? p.offsetHeight + 62 + 16 : 170;
+      // bản đồ thấp thì không chừa quá 60% chiều cao
+      return Math.max(100, Math.min(h, Math.floor(map.getSize().y * 0.6)));
+    }
+
     // Thu phóng cho thấy cả đường đi, chừa chỗ cho thanh lọc phía trên và bảng đường đi phía dưới
     function fitRoute(pts) {
       // Thẻ sân đang mở sẽ che đoạn đường gần sân, nên đóng lại khi đã có đường để vẽ
       map.closePopup();
-      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 70], paddingBottomRight: [40, 170], maxZoom: 16, animate: false });
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 70], paddingBottomRight: [40, panelClearance()], maxZoom: 16, animate: false });
     }
 
     // Geolocation: locate user position
